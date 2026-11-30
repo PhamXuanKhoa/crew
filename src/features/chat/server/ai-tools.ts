@@ -1,6 +1,8 @@
 import 'server-only'
 
 import {
+  AGENT_KEY_NAMES,
+  AGENT_MODIFIER_NAMES,
   AGENT_TOOL_ARGS_SCHEMAS,
   agentToolNameSchema,
   type AgentAction,
@@ -37,7 +39,7 @@ const coordinateProperties = {
   },
 } as const
 
-const keyNames = AGENT_TOOL_ARGS_SCHEMAS.press_key.shape.key.options
+const keyNames = AGENT_KEY_NAMES
 
 const ALL_TOOLS: OpenAiToolDefinition[] = [
   {
@@ -110,7 +112,7 @@ const ALL_TOOLS: OpenAiToolDefinition[] = [
         properties: {
           modifiers: {
             type: 'array',
-            items: { type: 'string', enum: ['ctrl', 'alt', 'shift', 'meta'] },
+            items: { type: 'string', enum: [...AGENT_MODIFIER_NAMES] },
             minItems: 1,
             maxItems: 3,
           },
@@ -208,10 +210,19 @@ export function getToolDefinitions(desktopConnected: boolean): OpenAiToolDefinit
 
 export class ModelToolCallError extends Error {}
 
+function summarizeIssues(issues: readonly { path: readonly PropertyKey[]; message: string }[]): string {
+  const parts = issues.slice(0, 3).map((issue) => {
+    const path = issue.path.length > 0 ? issue.path.map(String).join('.') : 'arguments'
+    return `${path}: ${issue.message}`
+  })
+  return `${parts.join('; ')}${issues.length > 3 ? '; plus more issues' : ''}`
+}
+
 export function parseAgentToolCall(call: RawToolCall, desktopConnected: boolean): AgentAction {
   const nameResult = agentToolNameSchema.safeParse(call.name)
   if (!nameResult.success) {
-    throw new ModelToolCallError(`The model requested an unknown action (${call.name}).`)
+    console.warn('Rejected agent tool call with an unknown name.', { name: call.name.slice(0, 120) })
+    throw new ModelToolCallError(`The model requested an unknown action (${call.name.slice(0, 120)}).`)
   }
 
   const name = nameResult.data
@@ -223,12 +234,22 @@ export function parseAgentToolCall(call: RawToolCall, desktopConnected: boolean)
   try {
     rawArguments = call.arguments.trim() ? JSON.parse(call.arguments) : {}
   } catch {
+    // Never log raw arguments: type_text may contain credentials.
+    console.warn('Rejected agent tool call with malformed JSON arguments.', {
+      name,
+      argumentLength: call.arguments.length,
+    })
     throw new ModelToolCallError('The model returned malformed action arguments.')
   }
 
   const argsResult = AGENT_TOOL_ARGS_SCHEMAS[name].safeParse(rawArguments)
   if (!argsResult.success) {
-    throw new ModelToolCallError(`The model returned invalid arguments for ${name}.`)
+    // Log paths and messages only, never the argument values themselves.
+    const issues = argsResult.error.issues.map(({ path, code, message }) => ({ path, code, message }))
+    console.warn('Rejected agent tool call with invalid arguments.', { name, issues })
+    throw new ModelToolCallError(
+      `The model returned invalid arguments for ${name} — ${summarizeIssues(issues)}. Retry with corrected values.`
+    )
   }
 
   const id = call.id.trim().slice(0, 120) || `call-${name}-${Date.now()}`

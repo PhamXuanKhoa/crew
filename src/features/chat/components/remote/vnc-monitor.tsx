@@ -208,7 +208,7 @@ export function VncMonitor({
   return (
     <div
       aria-hidden={hidden}
-      className={`flex h-full min-h-0 flex-col bg-[#0b0b0b] text-[#ececec] ${
+      className={`flex h-full w-full min-w-0 flex-1 flex-col bg-[#0b0b0b] text-[#ececec] ${
         hidden ? 'pointer-events-none invisible' : 'visible'
       }`}
     >
