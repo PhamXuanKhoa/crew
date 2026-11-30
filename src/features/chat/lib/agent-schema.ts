@@ -6,7 +6,10 @@ import { z } from 'zod'
  * browser, and the browser gives coordinates back to noVNC as normalized
  * values so a scaled screenshot can never shift the pointer.
  */
-export const agentKeySchema = z.enum([
+const lowercaseInput = (value: unknown): unknown =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value
+
+export const AGENT_KEY_NAMES = [
   'enter',
   'tab',
   'escape',
@@ -70,68 +73,80 @@ export const agentKeySchema = z.enum([
   '7',
   '8',
   '9',
-])
+] as const
 
-export const agentModifierSchema = z.enum(['ctrl', 'alt', 'shift', 'meta'])
+export const AGENT_MODIFIER_NAMES = ['ctrl', 'alt', 'shift', 'meta'] as const
 
-const normalizedCoordinateSchema = z.number().finite().min(0).max(1)
+export const agentKeySchema = z.preprocess(lowercaseInput, z.enum(AGENT_KEY_NAMES))
+export const agentModifierSchema = z.preprocess(lowercaseInput, z.enum(AGENT_MODIFIER_NAMES))
+
+const numericStringPattern = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i
+
+/**
+ * Models on OpenAI-compatible servers often stringify numbers ("0.42") or pad
+ * coordinates. Coerce numeric strings and let the number schema enforce range
+ * so the model gets a clear, actionable rejection instead of a dead run.
+ */
+function numberLike<T extends z.ZodType<number>>(schema: T) {
+  return z.preprocess((value) => {
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      return numericStringPattern.test(trimmed) ? Number(trimmed) : value
+    }
+    return value
+  }, schema)
+}
+
+const coordinateRangeMessage = 'Use normalized coordinates between 0 and 1, not pixel values.'
+
+const normalizedCoordinateSchema = numberLike(
+  z.number().finite().min(0, coordinateRangeMessage).max(1, coordinateRangeMessage)
+)
 
 const pointSchema = {
   x: normalizedCoordinateSchema.describe('Horizontal position, 0 = left edge, 1 = right edge.'),
   y: normalizedCoordinateSchema.describe('Vertical position, 0 = top edge, 1 = bottom edge.'),
 }
 
+/**
+ * Unknown keys are stripped (Zod's default) instead of rejected: chatty models
+ * habitually append fields like "reason" that carry no meaning here.
+ */
 export const AGENT_TOOL_ARGS_SCHEMAS = {
-  move_pointer: z
-    .object({
-      ...pointSchema,
-    })
-    .strict(),
-  click: z
-    .object({
-      ...pointSchema,
-      button: z.enum(['left', 'right', 'middle']).default('left'),
-      clickCount: z.union([z.literal(1), z.literal(2)]).default(1),
-    })
-    .strict(),
-  type_text: z
-    .object({
-      text: z.string().min(1).max(1000),
-    })
-    .strict(),
-  press_key: z
-    .object({
-      key: agentKeySchema,
-    })
-    .strict(),
-  hotkey: z
-    .object({
-      modifiers: z.array(agentModifierSchema).min(1).max(3),
-      key: agentKeySchema,
-    })
-    .strict(),
-  scroll: z
-    .object({
-      ...pointSchema,
-      deltaY: z.number().int().min(-2000).max(2000),
-    })
-    .strict(),
-  wait: z
-    .object({
-      seconds: z.number().min(0.2).max(10),
-    })
-    .strict(),
-  ask_user: z
-    .object({
-      question: z.string().min(1).max(1000),
-      options: z.array(z.string().min(1).max(120)).min(1).max(6).optional(),
-    })
-    .strict(),
-  finish: z
-    .object({
-      summary: z.string().min(1).max(2000),
-    })
-    .strict(),
+  move_pointer: z.object({
+    ...pointSchema,
+  }),
+  click: z.object({
+    ...pointSchema,
+    button: z.preprocess(lowercaseInput, z.enum(['left', 'right', 'middle'])).default('left'),
+    clickCount: numberLike(
+      z.number().int().min(1, 'clickCount must be 1 (single) or 2 (double).').max(2, 'clickCount must be 1 (single) or 2 (double).')
+    ).default(1),
+  }),
+  type_text: z.object({
+    text: z.string().min(1).max(1000),
+  }),
+  press_key: z.object({
+    key: agentKeySchema,
+  }),
+  hotkey: z.object({
+    modifiers: z.array(agentModifierSchema).min(1).max(3),
+    key: agentKeySchema,
+  }),
+  scroll: z.object({
+    ...pointSchema,
+    deltaY: numberLike(z.number().int().min(-2000).max(2000)),
+  }),
+  wait: z.object({
+    seconds: numberLike(z.number().min(0.2).max(10)),
+  }),
+  ask_user: z.object({
+    question: z.string().min(1).max(1000),
+    options: z.array(z.string().min(1).max(120)).min(1).max(6).optional(),
+  }),
+  finish: z.object({
+    summary: z.string().min(1).max(2000),
+  }),
 } as const
 
 export const agentToolNameSchema = z.enum([
@@ -214,3 +229,17 @@ export const agentStepResponseSchema = z
   .strict()
 
 export type AgentStepResponse = z.infer<typeof agentStepResponseSchema>
+
+/**
+ * A rejected step the model can recover from (for example invalid tool
+ * arguments). `retryable` tells the browser to feed the message back to the
+ * model as an observation instead of ending the run.
+ */
+export const agentStepErrorResponseSchema = z
+  .object({
+    error: z.string().min(1).max(1000),
+    retryable: z.boolean(),
+  })
+  .strict()
+
+export type AgentStepErrorResponse = z.infer<typeof agentStepErrorResponseSchema>

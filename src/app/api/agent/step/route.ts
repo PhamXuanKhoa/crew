@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { isSameOriginRequest } from '@/lib/http/same-origin'
-import { agentStepRequestSchema, type AgentStepResponse } from '@/features/chat/lib/agent-schema'
+import { agentStepRequestSchema, type AgentStepErrorResponse, type AgentStepResponse } from '@/features/chat/lib/agent-schema'
 import { getToolDefinitions, ModelToolCallError, parseAgentToolCall } from '@/features/chat/server/ai-tools'
 import { AiProviderError, buildAgentMessages, requestAgentStep } from '@/features/chat/server/ai-provider'
 import { ModelEndpointError } from '@/features/chat/server/endpoint-guard'
@@ -19,7 +19,8 @@ function jsonResponse(data: unknown, status = 200): NextResponse {
 }
 
 function errorResponse(error: string, status: number): NextResponse {
-  return jsonResponse({ error }, status)
+  const body: AgentStepErrorResponse = { error: error.slice(0, 1000), retryable: false }
+  return jsonResponse(body, status)
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -98,7 +99,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonResponse(response)
   } catch (error) {
     if (error instanceof ModelToolCallError) {
-      return errorResponse(error.message, 502)
+      // The model made a recoverable mistake: let the browser feed the reason
+      // back to it and retry instead of ending the whole run.
+      const body: AgentStepErrorResponse = {
+        error: error.message.slice(0, 1000),
+        retryable: true,
+      }
+      return jsonResponse(body, 422)
     }
     if (error instanceof ModelEndpointError) {
       return errorResponse(error.message, 400)

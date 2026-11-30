@@ -20,7 +20,7 @@ Browser (noVNC) ──screenshot──► POST /api/agent/step ──► OpenAI-
   an encrypted httpOnly cookie, calls the model with a strict tool schema, and returns
   at most one validated action.
 - The browser executes that action through noVNC, waits briefly for the UI to settle,
-  captures a new screenshot, and repeats (max 20 steps).
+  captures a new screenshot, and repeats.
 - `ask_user` pauses the loop and opens a prompt in the chat. The answer is added to the
   history and the loop resumes.
 

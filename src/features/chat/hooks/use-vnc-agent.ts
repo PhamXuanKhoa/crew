@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import {
+  agentStepErrorResponseSchema,
   agentStepResponseSchema,
   type AgentHistoryEntry,
 } from '../lib/agent-schema'
@@ -15,7 +16,8 @@ import type { VncAgentController } from '../lib/vnc-agent-controller'
 import { useChatStore } from '../store/use-chat-store'
 import type { AgentStep } from '../types'
 
-const MAX_AGENT_STEPS = 20
+/** Stop only after repeated rejections so a non-compliant model cannot loop forever. */
+const MAX_CONSECUTIVE_STEP_ERRORS = 3
 
 export interface PendingQuestion {
   id: string
@@ -115,7 +117,7 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
 
       const history: AgentHistoryEntry[] = [{ role: 'user', content: task.slice(0, 4000) }]
       let content = ''
-      let finished = false
+      let consecutiveStepErrors = 0
 
       const addStep = (step: AgentStep) => {
         appendStep(conversationId, assistantMessageId, step)
@@ -129,7 +131,7 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
       }
 
       try {
-        for (let stepIndex = 0; stepIndex < MAX_AGENT_STEPS; stepIndex++) {
+        for (;;) {
           throwIfAborted(signal)
 
           const vnc = controllerRef.current
@@ -150,18 +152,36 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
           })
 
           if (!response.ok) {
-            let serverError = `The agent request failed (HTTP ${response.status}).`
-            try {
-              const payload: unknown = await response.json()
-              if (payload && typeof payload === 'object' && 'error' in payload) {
-                const value = (payload as { error?: unknown }).error
-                if (typeof value === 'string' && value.trim()) {
-                  serverError = value
-                }
+            const payload: unknown = await response.json().catch(() => null)
+            const errorPayload = agentStepErrorResponseSchema.safeParse(payload)
+            const serverError = errorPayload.success
+              ? errorPayload.data.error
+              : `The agent request failed (HTTP ${response.status}).`
+
+            if (response.status === 422 && errorPayload.success && errorPayload.data.retryable) {
+              consecutiveStepErrors += 1
+              const feedback = errorPayload.data.error.slice(0, 1000)
+
+              addStep({
+                id: createId('step'),
+                kind: 'error',
+                label: 'Action rejected',
+                detail: feedback,
+                status: 'error',
+              })
+              history.push({
+                role: 'observation',
+                content: `Your last tool call was rejected: ${feedback}`.slice(0, 4000),
+              })
+
+              if (consecutiveStepErrors >= MAX_CONSECUTIVE_STEP_ERRORS) {
+                throw new Error(
+                  `The model kept sending invalid actions after ${MAX_CONSECUTIVE_STEP_ERRORS} attempts.`
+                )
               }
-            } catch {
-              // Keep the generic status message.
+              continue
             }
+
             throw new Error(serverError)
           }
 
@@ -170,6 +190,8 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
             throw new Error('The agent returned an invalid response.')
           }
 
+          consecutiveStepErrors = 0
+
           const { message, action } = parsed.data
           if (message) {
             appendContent(message)
@@ -177,7 +199,6 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
           }
 
           if (!action) {
-            finished = true
             break
           }
 
@@ -229,7 +250,6 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
             if (!content.trim() && action.args.summary) {
               appendContent(action.args.summary)
             }
-            finished = true
             break
           }
 
@@ -276,16 +296,6 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
               content: `${description.label} failed: ${detail}`.slice(0, 4000),
             })
           }
-        }
-
-        if (!finished && !signal.aborted) {
-          addStep({
-            id: createId('step'),
-            kind: 'error',
-            label: 'Stopped',
-            detail: `The agent reached the ${MAX_AGENT_STEPS}-step limit.`,
-            status: 'error',
-          })
         }
       } catch (error) {
         if (error instanceof AgentCancelledError || signal.aborted) {
