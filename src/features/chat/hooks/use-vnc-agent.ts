@@ -116,7 +116,25 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
 
       store.setStreaming(true)
 
-      const history: AgentHistoryEntry[] = [{ role: 'user', content: task.slice(0, 4000) }]
+      const conversation = store.conversations.find((c) => c.id === conversationId)
+      const priorMessages = (conversation?.messages ?? [])
+        .filter(
+          (msg) =>
+            msg.id !== assistantMessageId &&
+            (msg.role === 'user' || msg.role === 'assistant') &&
+            msg.content.trim().length > 0
+        )
+        .map(
+          (msg): AgentHistoryEntry => ({
+            role: msg.role === 'user' ? 'user' : 'assistant',
+            content: msg.content.slice(0, 4000),
+          })
+        )
+
+      const history: AgentHistoryEntry[] =
+        priorMessages.length > 0 && priorMessages[priorMessages.length - 1].role === 'user'
+          ? priorMessages
+          : [...priorMessages, { role: 'user', content: task.slice(0, 4000) }]
       let content = ''
       let consecutiveStepErrors = 0
 
@@ -249,8 +267,9 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
               ...(description.detail ? { detail: description.detail.slice(0, 4000) } : {}),
               status: 'done',
             })
-            if (!content.trim() && action.args.summary) {
-              appendContent(action.args.summary)
+            const summary = action.args.summary.trim()
+            if (summary && !content.includes(summary)) {
+              appendContent(summary)
             }
             break
           }
