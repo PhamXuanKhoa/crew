@@ -11,8 +11,6 @@ import {
   MessageSquare,
   MousePointerClick,
   RotateCw,
-  ThumbsDown,
-  ThumbsUp,
 } from 'lucide-react'
 import { ChatMessage, type AgentStep } from '../../types'
 import { MarkdownRenderer } from './markdown-renderer'
@@ -72,7 +70,6 @@ function AgentSteps({ steps }: { steps: AgentStep[] }) {
 
 export function AiMessage({ message, isStreaming = false, onRegenerate }: AiMessageProps) {
   const [copied, setCopied] = useState(false)
-  const [feedback, setFeedback] = useState<'liked' | 'disliked' | null>(null)
   const hasRunningStep = message.agentSteps?.some((step) => step.status === 'running') ?? false
 
   const handleCopy = async () => {
@@ -83,14 +80,6 @@ export function AiMessage({ message, isStreaming = false, onRegenerate }: AiMess
     } catch {
       // Fallback
     }
-  }
-
-  const handleLike = () => {
-    setFeedback((prev) => (prev === 'liked' ? null : 'liked'))
-  }
-
-  const handleDislike = () => {
-    setFeedback((prev) => (prev === 'disliked' ? null : 'disliked'))
   }
 
   return (
@@ -134,28 +123,6 @@ export function AiMessage({ message, isStreaming = false, onRegenerate }: AiMess
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
-          </button>
-
-          <button
-            onClick={handleLike}
-            className={`rounded-md p-1.5 transition hover:bg-[#2f2f2f] hover:text-[#ececec] ${
-              feedback === 'liked' ? 'text-white' : ''
-            }`}
-            title="Good response"
-            aria-label="Good response"
-          >
-            <ThumbsUp className={`h-3.5 w-3.5 ${feedback === 'liked' ? 'fill-current' : ''}`} />
-          </button>
-
-          <button
-            onClick={handleDislike}
-            className={`rounded-md p-1.5 transition hover:bg-[#2f2f2f] hover:text-[#ececec] ${
-              feedback === 'disliked' ? 'text-white' : ''
-            }`}
-            title="Bad response"
-            aria-label="Bad response"
-          >
-            <ThumbsDown className={`h-3.5 w-3.5 ${feedback === 'disliked' ? 'fill-current' : ''}`} />
           </button>
 
           {onRegenerate && (
