@@ -1,5 +1,8 @@
 export type MessageRole = 'user' | 'assistant' | 'system'
 
+export const THINKING_EFFORT_LEVELS = ['auto', 'low', 'medium', 'high'] as const
+export type ThinkingEffort = (typeof THINKING_EFFORT_LEVELS)[number]
+
 export type AgentStepKind = 'action' | 'question' | 'answer' | 'error'
 export type AgentStepStatus = 'running' | 'done' | 'error'
 

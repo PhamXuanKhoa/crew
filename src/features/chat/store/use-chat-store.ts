@@ -8,6 +8,8 @@ import {
   ModelProfile,
   RemoteDesktopSession,
   RemoteDesktopStatus,
+  THINKING_EFFORT_LEVELS,
+  type ThinkingEffort,
 } from '../types'
 import type { VncConnection } from '../lib/vnc'
 
@@ -15,6 +17,7 @@ interface ChatState {
   conversations: Conversation[]
   currentConversationId: string | null
   selectedModelId: string | null
+  thinkingEffort: ThinkingEffort
   /** Public model metadata only; API keys live server-side. */
   modelProfiles: ModelProfile[]
   remoteDesktops: Record<string, RemoteDesktopSession>
@@ -40,6 +43,7 @@ interface ChatState {
   updateConversationTitle: (conversationId: string, title: string) => void
   setStreaming: (isStreaming: boolean) => void
   selectModel: (id: string | null) => void
+  setThinkingEffort: (effort: ThinkingEffort) => void
   setModelMenuOpen: (open: boolean) => void
   setModelProfiles: (profiles: ModelProfile[]) => void
   addModelProfile: (profile: ModelProfile) => void
@@ -88,6 +92,7 @@ const persistedChatStateSchema = z.object({
   conversations: z.array(conversationSchema),
   currentConversationId: z.string().nullable(),
   selectedModelId: z.string().nullable(),
+  thinkingEffort: z.enum(THINKING_EFFORT_LEVELS).optional().default('auto'),
   isSidebarOpen: z.boolean(),
 })
 
@@ -219,6 +224,7 @@ export const useChatStore = create<ChatState>()(
       conversations: getInitialConversations(),
       currentConversationId: null, // Start with empty state initially to showcase "What can I help with?"
       selectedModelId: null, // No default models: users must add/select one before chatting
+      thinkingEffort: 'auto',
       modelProfiles: [],
       remoteDesktops: {}, // Per-conversation VNC sessions, in memory only (credentials are never persisted)
       isStreaming: false,
@@ -399,6 +405,7 @@ export const useChatStore = create<ChatState>()(
       setStreaming: (isStreaming) => set({ isStreaming }),
 
       selectModel: (selectedModelId) => set({ selectedModelId }),
+      setThinkingEffort: (thinkingEffort) => set({ thinkingEffort }),
 
       setModelMenuOpen: (isModelMenuOpen) => set({ isModelMenuOpen }),
 
@@ -494,6 +501,7 @@ export const useChatStore = create<ChatState>()(
         conversations: state.conversations.map(redactSensitiveStepDetails),
         currentConversationId: state.currentConversationId,
         selectedModelId: state.selectedModelId,
+        thinkingEffort: state.thinkingEffort,
         isSidebarOpen: state.isSidebarOpen,
       }),
       migrate: (persistedState) => {
@@ -503,6 +511,7 @@ export const useChatStore = create<ChatState>()(
             conversations: [],
             currentConversationId: null,
             selectedModelId: null,
+            thinkingEffort: 'auto',
             isSidebarOpen: true,
           }
         }
@@ -513,6 +522,7 @@ export const useChatStore = create<ChatState>()(
           conversations: parsed.data.conversations ?? [],
           currentConversationId: parsed.data.currentConversationId ?? null,
           selectedModelId: null,
+          thinkingEffort: 'auto',
           isSidebarOpen: parsed.data.isSidebarOpen ?? true,
         }
       },
@@ -520,8 +530,13 @@ export const useChatStore = create<ChatState>()(
         const parsed = persistedChatStateSchema.safeParse(persistedState)
         if (!parsed.success) return currentState
 
-        const { conversations, currentConversationId, selectedModelId, isSidebarOpen } =
-          parsed.data
+        const {
+          conversations,
+          currentConversationId,
+          selectedModelId,
+          thinkingEffort,
+          isSidebarOpen,
+        } = parsed.data
 
         // A reload interrupts any in-flight run. Do not leave spinners that
         // can never finish. Redact old sensitive agent details at the same
@@ -553,6 +568,7 @@ export const useChatStore = create<ChatState>()(
               ? currentConversationId
               : null,
           selectedModelId,
+          thinkingEffort,
           isSidebarOpen,
         }
       },

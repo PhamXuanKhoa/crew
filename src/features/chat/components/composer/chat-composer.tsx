@@ -1,7 +1,22 @@
 'use client'
 
 import React, { useRef, useEffect, useState } from 'react'
-import { ArrowUp, Globe, Mic, Plus, Square } from 'lucide-react'
+import { ArrowUp, Brain, Check, Globe, Mic, Plus, Square } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { useChatStore } from '../../store/use-chat-store'
+import { THINKING_EFFORT_LEVELS, type ThinkingEffort } from '../../types'
+
+const THINKING_EFFORT_LABELS: Record<ThinkingEffort, string> = {
+  auto: 'Auto',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+}
 
 interface ChatComposerProps {
   input: string
@@ -24,6 +39,8 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [webSearchActive, setWebSearchActive] = useState(false)
+  const thinkingEffort = useChatStore((s) => s.thinkingEffort)
+  const setThinkingEffort = useChatStore((s) => s.setThinkingEffort)
 
   // Auto-grow textarea
   useEffect(() => {
@@ -101,6 +118,43 @@ export function ChatComposer({
               <Globe className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Search</span>
             </button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition ${
+                    thinkingEffort !== 'auto'
+                      ? 'border border-amber-500/30 bg-amber-500/15 text-amber-300'
+                      : 'hover:bg-[#3d3d3d] hover:text-white'
+                  }`}
+                  title="Thinking effort"
+                  aria-label={`Thinking effort: ${THINKING_EFFORT_LABELS[thinkingEffort]}`}
+                >
+                  <Brain className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">
+                    {thinkingEffort === 'auto'
+                      ? 'Thinking'
+                      : `Thinking: ${THINKING_EFFORT_LABELS[thinkingEffort]}`}
+                  </span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="w-36 border-[#383838] bg-[#2a2a2a] text-[#ececec]"
+              >
+                {THINKING_EFFORT_LEVELS.map((level) => (
+                  <DropdownMenuItem
+                    key={level}
+                    onClick={() => setThinkingEffort(level)}
+                    className="flex cursor-pointer items-center justify-between text-xs focus:bg-[#3a3a3a] focus:text-white"
+                  >
+                    <span>{THINKING_EFFORT_LABELS[level]}</span>
+                    {thinkingEffort === level && <Check className="h-3.5 w-3.5 text-amber-300" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           {/* Right tools: Voice & Submit/Stop */}

@@ -14,7 +14,7 @@ import {
 } from '../lib/agent-executor'
 import type { VncAgentController } from '../lib/vnc-agent-controller'
 import { useChatStore } from '../store/use-chat-store'
-import type { AgentStep } from '../types'
+import type { AgentStep, ThinkingEffort } from '../types'
 
 /** Stop only after repeated rejections so a non-compliant model cannot loop forever. */
 const MAX_CONSECUTIVE_STEP_ERRORS = 3
@@ -29,6 +29,7 @@ interface RunAgentInput {
   conversationId: string
   assistantMessageId: string
   modelId: string
+  thinkingEffort: ThinkingEffort
   task: string
 }
 
@@ -97,7 +98,7 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
   }, [])
 
   const runAgent = useCallback(
-    async ({ conversationId, assistantMessageId, modelId, task }: RunAgentInput) => {
+    async ({ conversationId, assistantMessageId, modelId, thinkingEffort, task }: RunAgentInput) => {
       abortRef.current?.abort()
       questionResolverRef.current?.(null)
 
@@ -144,6 +145,7 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
             signal,
             body: JSON.stringify({
               modelId,
+              thinkingEffort,
               task,
               history: history.slice(-32),
               screenshotDataUrl: screenshot?.dataUrl ?? null,

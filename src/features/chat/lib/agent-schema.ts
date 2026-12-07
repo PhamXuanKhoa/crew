@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { THINKING_EFFORT_LEVELS } from '../types'
 
 /**
  * Control surface the model is allowed to use against the remote desktop.
@@ -199,9 +200,12 @@ export const agentHistoryEntrySchema = z
 
 export type AgentHistoryEntry = z.infer<typeof agentHistoryEntrySchema>
 
+export const thinkingEffortSchema = z.enum(THINKING_EFFORT_LEVELS)
+
 export const agentStepRequestSchema = z
   .object({
     modelId: z.string().min(1).max(64),
+    thinkingEffort: thinkingEffortSchema.optional(),
     task: z.string().trim().min(1).max(8000),
     history: z.array(agentHistoryEntrySchema).max(32),
     screenshotDataUrl: z

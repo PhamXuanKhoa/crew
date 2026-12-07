@@ -2,7 +2,7 @@ import 'server-only'
 
 import { z } from 'zod'
 import { env } from '@/lib/env'
-import type { ModelProfile } from '../types'
+import type { ModelProfile, ThinkingEffort } from '../types'
 import { buildAgentMessages, type OpenAiChatMessage } from './agent-prompt'
 import type { OpenAiToolDefinition, RawToolCall } from './ai-tools'
 import { assertSafeModelEndpoint } from './endpoint-guard'
@@ -43,6 +43,7 @@ export interface ChatCompletionRequest {
   profile: ModelProfile & { apiKey?: string }
   messages: OpenAiChatMessage[]
   tools: OpenAiToolDefinition[]
+  thinkingEffort?: ThinkingEffort
   requestSignal?: AbortSignal
 }
 
@@ -95,6 +96,7 @@ export async function requestAgentStep({
   profile,
   messages,
   tools,
+  thinkingEffort,
   requestSignal,
 }: ChatCompletionRequest): Promise<ChatCompletionResult> {
   let url: URL
@@ -132,6 +134,9 @@ export async function requestAgentStep({
         temperature: 0.2,
         max_tokens: 1200,
         stream: false,
+        ...(thinkingEffort && thinkingEffort !== 'auto'
+          ? { reasoning_effort: thinkingEffort }
+          : {}),
       }),
       cache: 'no-store',
       redirect: 'error',

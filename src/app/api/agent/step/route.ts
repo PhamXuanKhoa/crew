@@ -79,6 +79,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       profile,
       messages,
       tools: getToolDefinitions(desktopConnected),
+      thinkingEffort: parsed.data.thinkingEffort,
       requestSignal: request.signal,
     })
 

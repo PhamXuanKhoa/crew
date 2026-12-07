@@ -44,6 +44,7 @@ export function ChatLayout({ initialModelProfiles }: ChatLayoutProps) {
   const currentConversationId = useChatStore((s) => s.currentConversationId)
   const remoteDesktops = useChatStore((s) => s.remoteDesktops)
   const selectedModelId = useChatStore((s) => s.selectedModelId)
+  const thinkingEffort = useChatStore((s) => s.thinkingEffort)
   const modelProfiles = useChatStore((s) => s.modelProfiles)
   const isStreaming = useChatStore((s) => s.isStreaming)
   const isSidebarOpen = useChatStore((s) => s.isSidebarOpen)
@@ -118,6 +119,7 @@ export function ChatLayout({ initialModelProfiles }: ChatLayoutProps) {
       conversationId: targetId,
       assistantMessageId,
       modelId: selectedModelId,
+      thinkingEffort,
       task: promptText,
     })
   }
@@ -149,6 +151,7 @@ export function ChatLayout({ initialModelProfiles }: ChatLayoutProps) {
       conversationId: currentConversation.id,
       assistantMessageId,
       modelId: selectedModelId,
+      thinkingEffort,
       task: lastUserMessage.content,
     })
   }
