@@ -76,7 +76,7 @@ export function ChatComposer({
   return (
     <div className="w-full max-w-3xl px-3 sm:px-4">
       {/* Pill container */}
-      <div className="relative rounded-[28px] border border-border bg-card p-3 shadow-lg transition-colors focus-within:border-ring">
+      <div className="relative rounded-[28px] border border-border bg-card p-3 shadow-lg transition-colors">
         {/* Text input area */}
         <div className="flex w-full items-end gap-2">
           <textarea
@@ -87,7 +87,7 @@ export function ChatComposer({
             onKeyDown={handleKeyDown}
             placeholder={noModelSelected ? 'Select a model to start chatting' : 'Message Dots'}
             disabled={disabled}
-            className="w-full resize-none border-none bg-transparent px-2 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground outline-none focus:outline-none focus:ring-0"
+            className="w-full resize-none border-none bg-transparent px-2 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
             style={{ maxHeight: '200px' }}
           />
         </div>
