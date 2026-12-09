@@ -23,39 +23,39 @@ interface AiMessageProps {
 
 function StepIcon({ step }: { step: AgentStep }) {
   if (step.status === 'running') {
-    return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#a0a0a0]" />
+    return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
   }
   if (step.status === 'error' || step.kind === 'error') {
-    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" />
   }
   if (step.kind === 'question') {
-    return <HelpCircle className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+    return <HelpCircle className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-300" />
   }
   if (step.kind === 'answer') {
-    return <MessageSquare className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+    return <MessageSquare className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-300" />
   }
   if (step.kind === 'action') {
-    return <MousePointerClick className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+    return <MousePointerClick className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-300" />
   }
-  return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+  return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-300" />
 }
 
 function AgentSteps({ steps }: { steps: AgentStep[] }) {
   return (
-    <div className="mb-3 space-y-1.5 rounded-xl border border-[#2f2f2f] bg-[#1b1b1b] px-3 py-2">
+    <div className="mb-3 space-y-1.5 rounded-xl border border-border bg-muted/60 px-3 py-2">
       {steps.map((step) => (
         <div key={step.id} className="flex items-start gap-2 text-[12px] leading-relaxed">
           <span className="mt-0.5">
             <StepIcon step={step} />
           </span>
           <div className="min-w-0">
-            <span className={step.status === 'error' ? 'text-rose-300' : 'text-[#c9c9c9]'}>
+            <span className={step.status === 'error' ? 'text-rose-600 dark:text-rose-300' : 'text-foreground'}>
               {step.label}
             </span>
             {step.detail && (
               <p
                 className={`mt-0.5 whitespace-pre-wrap break-words text-[11px] ${
-                  step.status === 'error' ? 'text-rose-300/80' : 'text-[#8e8e8e]'
+                  step.status === 'error' ? 'text-rose-600/80 dark:text-rose-300/80' : 'text-muted-foreground'
                 }`}
               >
                 {step.detail}
@@ -94,12 +94,12 @@ export function AiMessage({ message, isStreaming = false, onRegenerate }: AiMess
         {message.content && <MarkdownRenderer content={message.content} />}
         {isStreaming && message.content && (
           <span
-            className="ml-1 inline-block h-4 w-2 rounded-[1px] bg-[#ececec] align-middle animate-pulse"
+            className="ml-1 inline-block h-4 w-2 rounded-[1px] bg-foreground align-middle animate-pulse"
             aria-hidden="true"
           />
         )}
         {isStreaming && !hasRunningStep && (
-          <div className="mt-2 flex items-center gap-2 text-xs text-[#8e8e8e]">
+          <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             <span>Thinking...</span>
           </div>
@@ -108,17 +108,17 @@ export function AiMessage({ message, isStreaming = false, onRegenerate }: AiMess
 
       {/* Action buttons (only show when not streaming or when there is text) */}
       {!isStreaming && message.content && (
-        <div className="mt-3 flex items-center gap-1 text-[#8e8e8e]">
+        <div className="mt-3 flex items-center gap-1 text-muted-foreground">
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1.5 rounded-md p-1.5 text-xs transition hover:bg-[#2f2f2f] hover:text-[#ececec]"
+            className="flex items-center gap-1.5 rounded-md p-1.5 text-xs transition hover:bg-accent hover:text-accent-foreground"
             title="Copy response"
             aria-label="Copy response"
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="text-[11px] text-emerald-400">Copied</span>
+                <Check className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" />
+                <span className="text-[11px] text-emerald-600 dark:text-emerald-400">Copied</span>
               </>
             ) : (
               <Copy className="h-3.5 w-3.5" />
@@ -128,7 +128,7 @@ export function AiMessage({ message, isStreaming = false, onRegenerate }: AiMess
           {onRegenerate && (
             <button
               onClick={onRegenerate}
-              className="rounded-md p-1.5 transition hover:bg-[#2f2f2f] hover:text-[#ececec]"
+              className="rounded-md p-1.5 transition hover:bg-accent hover:text-accent-foreground"
               title="Regenerate response"
               aria-label="Regenerate response"
             >

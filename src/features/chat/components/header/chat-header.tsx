@@ -109,19 +109,19 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
             aria-expanded={isDropdownOpen}
           >
             <span>{selectedModel ? selectedModel.name : 'Select model'}</span>
-            <ChevronDown className="h-4 w-4 text-[#8e8e8e]" />
+            <ChevronDown className="h-4 w-4 text-muted-foreground" />
           </button>
 
           {isDropdownOpen && (
-            <div className="absolute left-0 top-full mt-1.5 z-50 w-72 rounded-2xl border border-[#383838] bg-[#1e1e1e] p-2 shadow-2xl animate-in fade-in-0 zoom-in-95">
-              <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+            <div className="absolute left-0 top-full mt-1.5 z-50 w-72 rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-2xl animate-in fade-in-0 zoom-in-95">
+              <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Model selection
               </div>
 
               <div className="mt-1 space-y-1">
                 {/* Model profiles are stored server-side; only summaries reach the client. */}
                 {modelProfiles.length === 0 ? (
-                  <p className="px-2 py-3 text-center text-xs leading-relaxed text-[#8e8e8e]">
+                  <p className="px-2 py-3 text-center text-xs leading-relaxed text-muted-foreground">
                     No models yet. Add one below to start chatting.
                   </p>
                 ) : (
@@ -134,8 +134,8 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
                         key={profile.id}
                         className={`group flex w-full items-center justify-between rounded-xl p-2.5 text-left transition ${
                           isSelected
-                            ? 'bg-[#2a2a2a] text-white'
-                            : 'text-[#ececec] hover:bg-[#262626]'
+                            ? 'bg-accent text-accent-foreground'
+                            : 'text-popover-foreground hover:bg-accent/60'
                         }`}
                       >
                         <button
@@ -148,21 +148,21 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
                         >
                           <div className="flex items-center gap-1.5">
                             <span className="text-sm font-medium">{profile.name}</span>
-                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.2 text-[10px] text-emerald-400">
+                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.2 text-[10px] text-emerald-600 dark:text-emerald-400">
                               AI
                             </span>
                           </div>
-                          <span className="mt-0.5 max-w-[210px] truncate font-mono text-[11px] text-[#8e8e8e]">
+                          <span className="mt-0.5 max-w-[210px] truncate font-mono text-[11px] text-muted-foreground">
                             {profile.model}
                           </span>
-                          <span className="max-w-[210px] truncate font-mono text-[10px] text-[#666666]">
+                          <span className="max-w-[210px] truncate font-mono text-[10px] text-muted-foreground/80">
                             {profile.endpoint}
                           </span>
                         </button>
 
                         <div className="flex items-center gap-1">
                           {isSelected && (
-                            <Check className="h-4 w-4 shrink-0 text-white" />
+                            <Check className="h-4 w-4 shrink-0 text-foreground" />
                           )}
                           <button
                             type="button"
@@ -171,7 +171,7 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
                               event.stopPropagation()
                               void handleDeleteModel(profile.id)
                             }}
-                            className="rounded p-1 text-[#8e8e8e] opacity-0 transition group-hover:opacity-100 hover:bg-[#383838] hover:text-rose-400 disabled:opacity-100"
+                            className="rounded p-1 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted hover:text-destructive disabled:opacity-100"
                             title="Delete model"
                             aria-label={`Delete ${profile.name}`}
                           >
@@ -188,20 +188,20 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
                 )}
 
                 {modelError && (
-                  <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-[11px] text-rose-300">
+                  <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">
                     {modelError}
                   </p>
                 )}
 
                 {/* Option at bottom to add another model */}
-                <div className="my-1.5 border-t border-[#2d2d2d]" />
+                <div className="my-1.5 border-t border-border" />
                 <button
                   type="button"
                   onClick={() => {
                     setDropdownOpen(false)
                     setIsAddModalOpen(true)
                   }}
-                  className="flex w-full items-center gap-2 rounded-xl p-2 text-left text-xs font-medium text-[#ececec] transition hover:bg-[#282828] hover:text-white"
+                  className="flex w-full items-center gap-2 rounded-xl p-2 text-left text-xs font-medium text-popover-foreground transition hover:bg-accent hover:text-accent-foreground"
                 >
                   <Plus className="h-4 w-4 text-emerald-400" />
                   <span>Add another model...</span>

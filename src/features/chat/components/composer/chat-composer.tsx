@@ -87,7 +87,7 @@ export function ChatComposer({
             onKeyDown={handleKeyDown}
             placeholder={noModelSelected ? 'Select a model to start chatting' : 'Message Dots'}
             disabled={disabled}
-            className="w-full resize-none border-none bg-transparent px-2 text-[15px] leading-relaxed text-[#ececec] placeholder-[#8e8e8e] outline-none focus:outline-none focus:ring-0"
+            className="w-full resize-none border-none bg-transparent px-2 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground outline-none focus:outline-none focus:ring-0"
             style={{ maxHeight: '200px' }}
           />
         </div>

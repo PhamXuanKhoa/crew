@@ -91,17 +91,17 @@ export function AddModelDialog({ open, onOpenChange }: AddModelDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="border-[#383838] bg-[#212121] text-[#ececec] sm:max-w-md">
+      <DialogContent className="border-border bg-background text-foreground sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2f2f2f] text-emerald-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-emerald-600 dark:text-emerald-400">
               <Server className="h-4 w-4" />
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold text-white">
+              <DialogTitle className="text-base font-semibold text-foreground">
                 Add Model
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#8e8e8e]">
+              <DialogDescription className="text-xs text-muted-foreground">
                 Connect any OpenAI-compatible chat completions endpoint with vision and tool calling.
               </DialogDescription>
             </div>
@@ -110,13 +110,13 @@ export function AddModelDialog({ open, onOpenChange }: AddModelDialogProps) {
 
         <form onSubmit={handleSubmit} noValidate className="space-y-3.5 py-1">
           {errorMessage && (
-            <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-xs text-rose-300">
+            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
               {errorMessage}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="custom-model-name" className="text-xs text-[#ececec]">
+            <Label htmlFor="custom-model-name" className="text-xs text-foreground">
               Display Name
             </Label>
             <Input
@@ -127,12 +127,12 @@ export function AddModelDialog({ open, onOpenChange }: AddModelDialogProps) {
               value={form.name}
               onChange={(event) => updateField('name', event.target.value)}
               disabled={isSubmitting}
-              className="border-[#383838] bg-[#1a1a1a] text-xs text-white placeholder-[#666666] focus-visible:border-[#555555]"
+              className="border-input bg-background text-xs text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="custom-model-id" className="text-xs text-[#ececec]">
+            <Label htmlFor="custom-model-id" className="text-xs text-foreground">
               Model Identifier
             </Label>
             <Input
@@ -144,12 +144,12 @@ export function AddModelDialog({ open, onOpenChange }: AddModelDialogProps) {
               value={form.model}
               onChange={(event) => updateField('model', event.target.value)}
               disabled={isSubmitting}
-              className="border-[#383838] bg-[#1a1a1a] font-mono text-xs text-white placeholder-[#666666] focus-visible:border-[#555555]"
+              className="border-input bg-background font-mono text-xs text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="custom-model-endpoint" className="text-xs text-[#ececec]">
+            <Label htmlFor="custom-model-endpoint" className="text-xs text-foreground">
               Base URL
             </Label>
             <Input
@@ -161,16 +161,16 @@ export function AddModelDialog({ open, onOpenChange }: AddModelDialogProps) {
               value={form.endpoint}
               onChange={(event) => updateField('endpoint', event.target.value)}
               disabled={isSubmitting}
-              className="border-[#383838] bg-[#1a1a1a] text-xs text-white placeholder-[#666666] focus-visible:border-[#555555]"
+              className="border-input bg-background text-xs text-foreground placeholder:text-muted-foreground"
             />
-            <p className="text-[11px] leading-relaxed text-[#8e8e8e]">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
               Use the API base URL. The server appends <span className="font-mono">/chat/completions</span> when needed.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="custom-model-api-key" className="text-xs text-[#ececec]">
-              API Key <span className="text-[#8e8e8e]">(optional)</span>
+            <Label htmlFor="custom-model-api-key" className="text-xs text-foreground">
+              API Key <span className="text-muted-foreground">(optional)</span>
             </Label>
             <div className="relative">
               <Input
@@ -181,12 +181,12 @@ export function AddModelDialog({ open, onOpenChange }: AddModelDialogProps) {
                 value={form.apiKey}
                 onChange={(event) => updateField('apiKey', event.target.value)}
                 disabled={isSubmitting}
-                className="border-[#383838] bg-[#1a1a1a] pr-9 text-xs text-white placeholder-[#666666] focus-visible:border-[#555555]"
+                className="border-input bg-background pr-9 text-xs text-foreground placeholder:text-muted-foreground"
               />
               <button
                 type="button"
                 onClick={() => setShowApiKey(!showApiKey)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8e8e8e] transition hover:text-[#ececec]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
                 title={showApiKey ? 'Hide API key' : 'Show API key'}
                 tabIndex={-1}
               >
@@ -197,19 +197,19 @@ export function AddModelDialog({ open, onOpenChange }: AddModelDialogProps) {
                 )}
               </button>
             </div>
-            <p className="text-[11px] leading-relaxed text-[#8e8e8e]">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
               Encrypted in an httpOnly server cookie. It is never written to localStorage or exposed to client JavaScript.
             </p>
           </div>
 
-          <DialogFooter className="border-t border-[#2d2d2d] pt-3 sm:justify-end">
+          <DialogFooter className="border-t border-border pt-3 sm:justify-end">
             <DialogClose asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 disabled={isSubmitting}
-                className="text-xs text-[#a0a0a0] hover:text-white"
+                className="text-xs text-muted-foreground hover:text-foreground"
               >
                 Cancel
               </Button>
@@ -218,7 +218,7 @@ export function AddModelDialog({ open, onOpenChange }: AddModelDialogProps) {
               type="submit"
               size="sm"
               disabled={isSubmitting}
-              className="gap-1.5 bg-white text-xs font-medium text-black hover:bg-neutral-200"
+              className="gap-1.5 bg-primary text-xs font-medium text-primary-foreground hover:bg-primary/90"
             >
               {isSubmitting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

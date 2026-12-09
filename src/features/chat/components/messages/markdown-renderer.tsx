@@ -58,7 +58,7 @@ function CodeBlock({
 
 export function MarkdownRenderer({ content }: MarkdownRendererProps) {
   return (
-    <div className="prose prose-invert max-w-none text-[#ececec]">
+    <div className="prose dark:prose-invert max-w-none text-foreground">
       <ReactMarkdown
         components={{
           code({ className, children, ...props }) {
@@ -68,7 +68,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
             if (isInline) {
               return (
                 <code
-                  className="rounded bg-[#2a2a2a] px-1.5 py-0.5 font-mono text-[13px] text-[#f2f2f2]"
+                  className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px] text-foreground"
                   {...props}
                 >
                   {children}
@@ -82,29 +82,29 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
             return <CodeBlock language={language} value={codeText} />
           },
           p({ children }) {
-            return <p className="mb-3 text-[15px] leading-7 text-[#ececec] last:mb-0">{children}</p>
+            return <p className="mb-3 text-[15px] leading-7 text-foreground last:mb-0">{children}</p>
           },
           h1({ children }) {
-            return <h1 className="mb-4 mt-6 text-xl font-bold tracking-tight text-white first:mt-0">{children}</h1>
+            return <h1 className="mb-4 mt-6 text-xl font-bold tracking-tight text-foreground first:mt-0">{children}</h1>
           },
           h2({ children }) {
-            return <h2 className="mb-3 mt-5 text-lg font-semibold tracking-tight text-white first:mt-0">{children}</h2>
+            return <h2 className="mb-3 mt-5 text-lg font-semibold tracking-tight text-foreground first:mt-0">{children}</h2>
           },
           h3({ children }) {
-            return <h3 className="mb-2 mt-4 text-base font-semibold text-white first:mt-0">{children}</h3>
+            return <h3 className="mb-2 mt-4 text-base font-semibold text-foreground first:mt-0">{children}</h3>
           },
           ul({ children }) {
-            return <ul className="mb-3 list-disc space-y-1 pl-6 text-[15px] leading-7 text-[#ececec]">{children}</ul>
+            return <ul className="mb-3 list-disc space-y-1 pl-6 text-[15px] leading-7 text-foreground">{children}</ul>
           },
           ol({ children }) {
-            return <ol className="mb-3 list-decimal space-y-1 pl-6 text-[15px] leading-7 text-[#ececec]">{children}</ol>
+            return <ol className="mb-3 list-decimal space-y-1 pl-6 text-[15px] leading-7 text-foreground">{children}</ol>
           },
           li({ children }) {
             return <li className="pl-1 leading-relaxed">{children}</li>
           },
           blockquote({ children }) {
             return (
-              <blockquote className="my-3 border-l-2 border-[#555555] pl-4 italic text-[#b4b4b4]">
+              <blockquote className="my-3 border-l-2 border-border pl-4 italic text-muted-foreground">
                 {children}
               </blockquote>
             )
@@ -115,14 +115,14 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
                 href={href}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="text-[#10a37f] underline underline-offset-2 hover:text-[#1a7f64]"
+                className="text-emerald-600 underline underline-offset-2 hover:text-emerald-700 dark:text-[#10a37f] dark:hover:text-[#1a7f64]"
               >
                 {children}
               </a>
             )
           },
           hr() {
-            return <hr className="my-4 border-[#333333]" />
+            return <hr className="my-4 border-border" />
           },
         }}
       >
