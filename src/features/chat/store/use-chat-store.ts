@@ -136,92 +136,10 @@ function redactSensitiveStepDetails(conversation: Conversation): Conversation {
   }
 }
 
-const getInitialConversations = (): Conversation[] => {
-  const now = Date.now()
-  const oneHourAgo = now - 1000 * 60 * 60
-  const yesterday = now - 1000 * 60 * 60 * 25
-
-  return [
-    {
-      id: 'demo-today-1',
-      title: 'Python Script File Organizer',
-      createdAt: oneHourAgo,
-      updatedAt: oneHourAgo,
-      messages: [
-        {
-          id: 'msg-1',
-          role: 'user',
-          content: 'Write a Python script to organize files by extension.',
-          createdAt: oneHourAgo,
-        },
-        {
-          id: 'msg-2',
-          role: 'assistant',
-          content: `Here is a clean Python script using \`pathlib\` to automatically organize files into folders by category:
-
-\`\`\`python
-from pathlib import Path
-import shutil
-
-CATEGORIES = {
-    "Images": [".jpg", ".jpeg", ".png", ".webp"],
-    "Documents": [".pdf", ".docx", ".txt", ".md"],
-    "Code": [".py", ".ts", ".js", ".json"],
-}
-
-def organize(folder: str):
-    dir_path = Path(folder)
-    for file in dir_path.iterdir():
-        if file.is_file() and not file.name.startsWith("."):
-            for category, exts in CATEGORIES.items():
-                if file.suffix.lower() in exts:
-                    dest = dir_path / category
-                    dest.mkdir(exist_ok=True)
-                    shutil.move(str(file), str(dest / file.name))
-                    break
-\`\`\`
-
-Let me know if you would like to add custom categories or recursive scanning!`,
-          createdAt: oneHourAgo + 1000,
-        },
-      ],
-    },
-    {
-      id: 'demo-yesterday-1',
-      title: 'Quantum Computing Primer',
-      createdAt: yesterday,
-      updatedAt: yesterday,
-      messages: [
-        {
-          id: 'msg-3',
-          role: 'user',
-          content: 'Explain quantum computing in simple terms.',
-          createdAt: yesterday,
-        },
-        {
-          id: 'msg-4',
-          role: 'assistant',
-          content: `### ⚛️ Quantum Computing in a Nutshell
-
-Classical computers think in bits (switches that are either **0** or **1**). 
-
-Quantum computers use **qubits**, which leverage two fundamental principles of quantum mechanics:
-
-1. **Superposition**: A qubit can be a 0, a 1, or both at the same time until measured.
-2. **Entanglement**: Qubits can be linked so that what happens to one instantaneously influences another.
-
-This allows quantum computers to analyze immense numbers of possibilities in parallel, ideal for molecular modeling, drug discovery, and route optimization.`,
-          createdAt: yesterday + 1000,
-        },
-      ],
-    },
-  ]
-}
-
 export const useChatStore = create<ChatState>()(
   persist(
     (set) => ({
-      conversations: getInitialConversations(),
+      conversations: [],
       currentConversationId: null, // Start with empty state initially to showcase "What can I help with?"
       selectedModelId: null, // No default models: users must add/select one before chatting
       thinkingEffort: 'auto',
