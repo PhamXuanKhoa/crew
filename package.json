@@ -3,13 +3,19 @@
   "version": "0.0.1",
   "type": "module",
   "private": true,
+  "main": "electron/dist/main.js",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "start:standalone": "node .next/standalone/server.js",
+    "electron:compile": "tsc -p electron/tsconfig.json",
+    "electron:dev": "npm run electron:compile && electron . --dev",
+    "electron:build": "npm run electron:compile && next build && node scripts/copy-standalone.mjs && electron-builder --win",
+    "electron:build:dir": "npm run electron:compile && next build && node scripts/copy-standalone.mjs && electron-builder --win --dir"
   },
   "dependencies": {
     "@novnc/novnc": "^1.7.0",
@@ -35,11 +41,31 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "build": {
+    "appId": "com.khoa.dots",
+    "productName": "Dots",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/dist/**",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "afterPack": "scripts/after-pack.cjs",
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    }
   }
 }

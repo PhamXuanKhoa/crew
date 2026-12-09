@@ -36,6 +36,10 @@ if (!isDevelopment) {
 }
 
 const nextConfig: NextConfig = {
+  // Produces .next/standalone, a self-contained server bundle the Electron
+  // main process spawns. `next dev` ignores this, so the browser workflow is
+  // unchanged.
+  output: 'standalone',
   async headers() {
     return [
       {
