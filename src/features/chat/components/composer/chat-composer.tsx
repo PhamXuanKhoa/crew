@@ -76,7 +76,7 @@ export function ChatComposer({
   return (
     <div className="w-full max-w-3xl px-3 sm:px-4">
       {/* Pill container */}
-      <div className="relative rounded-[28px] border border-[#383838] bg-[#2f2f2f] p-3 shadow-lg transition-colors focus-within:border-[#525252]">
+      <div className="relative rounded-[28px] border border-border bg-card p-3 shadow-lg transition-colors focus-within:border-ring">
         {/* Text input area */}
         <div className="flex w-full items-end gap-2">
           <textarea

@@ -74,13 +74,13 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
   }, [isDropdownOpen, setDropdownOpen])
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 w-full shrink-0 items-center justify-between border-b border-[#282828] bg-[#212121]/90 px-3 backdrop-blur-md sm:px-4">
+    <header className="sticky top-0 z-30 flex h-14 w-full shrink-0 items-center justify-between border-b border-border bg-background/90 px-3 backdrop-blur-md sm:px-4">
       {/* Left section: toggle + model selector */}
       <div className="flex items-center gap-2">
         {/* Mobile menu trigger */}
         <button
           onClick={onToggleMobileSidebar}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[#ececec] transition hover:bg-[#2f2f2f] md:hidden"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-foreground transition hover:bg-accent md:hidden"
           title="Open menu"
           aria-label="Open sidebar menu"
         >
@@ -91,7 +91,7 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
         {!isSidebarOpen && (
           <button
             onClick={toggleSidebar}
-            className="hidden h-9 w-9 items-center justify-center rounded-lg text-[#ececec] transition hover:bg-[#2f2f2f] md:flex"
+            className="hidden h-9 w-9 items-center justify-center rounded-lg text-foreground transition hover:bg-accent md:flex"
             title="Open sidebar"
             aria-label="Open sidebar"
           >
@@ -103,8 +103,8 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setDropdownOpen(!isDropdownOpen)}
-            className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-base font-semibold transition hover:bg-[#2f2f2f] ${
-              selectedModel ? 'text-white' : 'text-[#a0a0a0]'
+            className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-base font-semibold transition hover:bg-accent ${
+              selectedModel ? 'text-foreground' : 'text-muted-foreground'
             }`}
             aria-expanded={isDropdownOpen}
           >
@@ -222,7 +222,7 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
       <div className="flex items-center gap-2">
         <button
           onClick={resetToNewChat}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[#ececec] transition hover:bg-[#2f2f2f]"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-foreground transition hover:bg-accent"
           title="New chat"
           aria-label="New chat"
         >

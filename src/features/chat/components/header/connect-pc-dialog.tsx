@@ -82,7 +82,7 @@ export function ConnectPcDialog() {
         ? 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
         : desktopStatus === 'error'
           ? 'border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
-          : 'border-[#383838] bg-[#212121] text-[#ececec] hover:bg-[#2f2f2f] hover:text-white'
+          : 'border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground'
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -120,17 +120,17 @@ export function ConnectPcDialog() {
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="border-[#383838] bg-[#212121] text-[#ececec] sm:max-w-md">
+      <DialogContent className="border-border bg-background text-foreground sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2f2f2f] text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground">
               <Monitor className="h-4 w-4" />
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold text-white">
+              <DialogTitle className="text-base font-semibold text-foreground">
                 {activeDesktop ? 'Remote desktop session' : 'Connect to PC'}
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#8e8e8e]">
+              <DialogDescription className="text-xs text-muted-foreground">
                 {activeDesktop
                   ? 'This chat has its own remote desktop connection.'
                   : "Open a live VNC session through the server's WebSocket proxy."}
@@ -158,7 +158,7 @@ export function ConnectPcDialog() {
                 <AlertTriangle className="h-5 w-5 shrink-0" />
               )}
               <div className="min-w-0 text-xs">
-                <p className="font-semibold text-white">
+                <p className="font-semibold text-foreground">
                   {activeDesktop.status === 'connected'
                     ? 'Connected'
                     : activeDesktop.status === 'connecting'
@@ -215,7 +215,7 @@ export function ConnectPcDialog() {
 
             <div className="grid grid-cols-[1fr_5.5rem] gap-2">
               <div className="space-y-1.5">
-                <Label htmlFor="pc-host" className="text-xs text-[#ececec]">
+                <Label htmlFor="pc-host" className="text-xs text-foreground">
                   IP Address or Hostname
                 </Label>
                 <Input
@@ -226,12 +226,12 @@ export function ConnectPcDialog() {
                   placeholder="e.g. 192.168.1.100"
                   value={host}
                   onChange={(e) => setHost(e.target.value)}
-                  className="border-[#383838] bg-[#1a1a1a] text-xs text-white placeholder-[#666666] focus-visible:border-[#555555]"
+                  className="border-input bg-background text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-ring"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="pc-port" className="text-xs text-[#ececec]">
+                <Label htmlFor="pc-port" className="text-xs text-foreground">
                   Proxy Port
                 </Label>
                 <Input
@@ -241,14 +241,14 @@ export function ConnectPcDialog() {
                   autoComplete="off"
                   value={port}
                   onChange={(e) => setPort(e.target.value)}
-                  className="border-[#383838] bg-[#1a1a1a] font-mono text-xs text-white placeholder-[#666666] focus-visible:border-[#555555]"
+                  className="border-input bg-background font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-ring"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="pc-username" className="text-xs text-[#ececec]">
-                Username <span className="text-[#8e8e8e]">(optional)</span>
+              <Label htmlFor="pc-username" className="text-xs text-foreground">
+                Username <span className="text-muted-foreground">(optional)</span>
               </Label>
               <Input
                 id="pc-username"
@@ -258,12 +258,12 @@ export function ConnectPcDialog() {
                 placeholder="Optional"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="border-[#383838] bg-[#1a1a1a] text-xs text-white placeholder-[#666666] focus-visible:border-[#555555]"
+                className="border-input bg-background text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-ring"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="pc-password" className="text-xs text-[#ececec]">
+              <Label htmlFor="pc-password" className="text-xs text-foreground">
                 Password
               </Label>
               <div className="relative">
@@ -274,12 +274,12 @@ export function ConnectPcDialog() {
                   placeholder="Enter VNC password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="border-[#383838] bg-[#1a1a1a] pr-9 text-xs text-white placeholder-[#666666] focus-visible:border-[#555555]"
+                  className="border-input bg-background pr-9 text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-ring"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8e8e8e] transition hover:text-[#ececec]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
                   title={showPassword ? 'Hide password' : 'Show password'}
                   tabIndex={-1}
                 >
@@ -292,7 +292,7 @@ export function ConnectPcDialog() {
               </div>
             </div>
 
-            <p className="text-[11px] leading-relaxed text-[#8e8e8e]">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
               Each chat keeps its own remote desktop. Connects to{' '}
               <span className="font-mono">
                 ws(s)://&lt;host&gt;:{port || DEFAULT_VNC_WS_PORT}/websockify
@@ -300,18 +300,18 @@ export function ConnectPcDialog() {
               ; the VNC server runs on port 5900 behind that proxy.
             </p>
 
-            <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/90">
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200/90">
               The selected AI model receives screenshots of this desktop and can control the mouse and
               keyboard. Credentials are kept in memory for this tab and are never saved.
             </p>
 
-            <DialogFooter className="border-t border-[#2d2d2d] pt-3 sm:justify-end">
+            <DialogFooter className="border-t border-border pt-3 sm:justify-end">
               <DialogClose asChild>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-xs text-[#a0a0a0] hover:text-white"
+                  className="text-xs text-muted-foreground hover:text-foreground"
                 >
                   Cancel
                 </Button>

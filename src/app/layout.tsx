@@ -31,10 +31,10 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("dark antialiased font-sans bg-[#212121] text-[#ececec]", fontMono.variable, inter.variable)}
+      className={cn("antialiased font-sans", fontMono.variable, inter.variable)}
     >
-      <body className="min-h-screen bg-[#212121] text-[#ececec] antialiased">
-        <ThemeProvider defaultTheme="dark" enableSystem={false} forcedTheme="dark">
+      <body className="min-h-screen bg-background text-foreground antialiased">
+        <ThemeProvider defaultTheme="dark" enableSystem={false}>
           {children}
         </ThemeProvider>
       </body>

@@ -170,7 +170,7 @@ export function ChatLayout({ initialModelProfiles }: ChatLayoutProps) {
 
   if (!isClient) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-[#212121] text-[#8e8e8e]">
+      <div className="flex h-screen w-full items-center justify-center bg-background text-muted-foreground">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#555] border-t-white" />
       </div>
     )
@@ -178,7 +178,7 @@ export function ChatLayout({ initialModelProfiles }: ChatLayoutProps) {
 
   return (
     <>
-      <div className="flex h-screen w-full overflow-hidden bg-[#212121] text-[#ececec]">
+      <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
         {/* Mobile Drawer Backdrop */}
         {isMobileSidebarOpen && (
           <div
@@ -209,9 +209,9 @@ export function ChatLayout({ initialModelProfiles }: ChatLayoutProps) {
           <ResizablePanel
             id="chat"
             minSize="40%"
-            className="flex min-w-0 h-full bg-[#212121]"
+            className="flex min-w-0 h-full bg-background"
           >
-            <div className="relative flex min-w-0 flex-1 flex-col h-full bg-[#212121]">
+            <div className="relative flex min-w-0 flex-1 flex-col h-full bg-background">
               {/* Sticky Header */}
               <ChatHeader onToggleMobileSidebar={() => setMobileSidebarOpen(true)} />
 
@@ -244,7 +244,7 @@ export function ChatLayout({ initialModelProfiles }: ChatLayoutProps) {
               </div>
 
               {/* Floating Pill Composer at bottom */}
-              <div className="sticky bottom-0 z-20 flex w-full flex-col items-center bg-gradient-to-t from-[#212121] via-[#212121] to-transparent pt-3 pb-1">
+              <div className="sticky bottom-0 z-20 flex w-full flex-col items-center bg-gradient-to-t from-background via-background to-transparent pt-3 pb-1">
                 {!hasSelectedModel && (
                   <button
                     type="button"

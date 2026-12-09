@@ -56,7 +56,7 @@ export function EmptyState({ hasSelectedModel, onSelectSuggestion }: EmptyStateP
 
       {/* Main Title */}
       <h1
-        className={`text-2xl font-semibold tracking-tight text-white sm:text-3xl ${
+        className={`text-2xl font-semibold tracking-tight text-foreground sm:text-3xl ${
           hasSelectedModel ? 'mb-8' : 'mb-2'
         }`}
       >
@@ -64,7 +64,7 @@ export function EmptyState({ hasSelectedModel, onSelectSuggestion }: EmptyStateP
       </h1>
 
       {!hasSelectedModel && (
-        <p className="mb-6 text-xs text-amber-300/90">
+        <p className="mb-6 text-xs text-amber-600 dark:text-amber-300/90">
           Select or add a model to start chatting.
         </p>
       )}
@@ -76,17 +76,17 @@ export function EmptyState({ hasSelectedModel, onSelectSuggestion }: EmptyStateP
             key={item.id}
             onClick={() => onSelectSuggestion(item.prompt)}
             disabled={!hasSelectedModel}
-            className="group flex flex-col justify-between rounded-2xl border border-[#383838] bg-[#212121]/70 p-4 text-left transition hover:border-[#4f4f4f] hover:bg-[#282828] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[#383838] disabled:hover:bg-[#212121]/70 disabled:active:scale-100"
+            className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-4 text-left transition hover:border-border/80 hover:bg-accent active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-card disabled:active:scale-100"
           >
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-medium text-[#ececec] group-hover:text-white">
+              <span className="text-sm font-medium text-foreground">
                 {item.title}
               </span>
-              <div className="rounded-lg p-1 transition group-hover:bg-[#383838]">
+              <div className="rounded-lg p-1 transition group-hover:bg-background/60">
                 {item.icon}
               </div>
             </div>
-            <p className="line-clamp-2 text-xs leading-relaxed text-[#8e8e8e] group-hover:text-[#a0a0a0]">
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
               {item.subtitle}
             </p>
           </button>
