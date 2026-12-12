@@ -55,7 +55,10 @@ export interface ChatCompletionResult {
 function buildChatCompletionsUrl(endpoint: string): URL {
   const url = new URL(endpoint)
   const path = url.pathname.replace(/\/+$/, '')
-  if (!path.endsWith('/chat/completions')) {
+  if (path === '') {
+    // A bare hostname (root path) means the OpenAI-compatible surface lives under /v1/.
+    url.pathname = '/v1/chat/completions'
+  } else if (!path.endsWith('/chat/completions')) {
     url.pathname = `${path}/chat/completions`
   }
   return url

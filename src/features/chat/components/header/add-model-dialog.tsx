@@ -164,7 +164,8 @@ export function AddModelDialog({ open, onOpenChange }: AddModelDialogProps) {
               className="border-input bg-background text-xs text-foreground placeholder:text-muted-foreground"
             />
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Use the API base URL. The server appends <span className="font-mono">/chat/completions</span> when needed.
+              Use the API base URL. The server appends <span className="font-mono">/chat/completions</span>{' '}
+              when needed; a bare hostname is treated as <span className="font-mono">/v1/chat/completions</span>.
             </p>
           </div>
 
