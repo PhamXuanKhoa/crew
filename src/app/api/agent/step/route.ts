@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server'
 import { isSameOriginRequest } from '@/lib/http/same-origin'
-import { agentStepRequestSchema, type AgentStepErrorResponse, type AgentStepResponse } from '@/features/chat/lib/agent-schema'
+import {
+  agentStepRequestSchema,
+  type AgentAction,
+  type AgentStepStreamEvent,
+} from '@/features/chat/lib/agent-schema'
 import { getToolDefinitions, ModelToolCallError, parseAgentToolCall } from '@/features/chat/server/ai-tools'
-import { AiProviderError, buildAgentMessages, requestAgentStep } from '@/features/chat/server/ai-provider'
+import {
+  AiProviderError,
+  buildAgentMessages,
+  requestAgentStep,
+} from '@/features/chat/server/ai-provider'
 import { ModelEndpointError } from '@/features/chat/server/endpoint-guard'
 import { getModelProfileWithSecret } from '@/features/chat/server/model-profile-store'
 
@@ -19,11 +27,11 @@ function jsonResponse(data: unknown, status = 200): NextResponse {
 }
 
 function errorResponse(error: string, status: number): NextResponse {
-  const body: AgentStepErrorResponse = { error: error.slice(0, 1000), retryable: false }
+  const body: { error: string; retryable: boolean } = { error: error.slice(0, 1000), retryable: false }
   return jsonResponse(body, status)
 }
 
-export async function POST(request: Request): Promise<NextResponse> {
+export async function POST(request: Request): Promise<Response> {
   if (!isSameOriginRequest(request)) {
     return errorResponse('This endpoint only accepts same-origin requests.', 403)
   }
@@ -74,48 +82,69 @@ export async function POST(request: Request): Promise<NextResponse> {
     screen: parsed.data.screen,
   })
 
-  try {
-    const completion = await requestAgentStep({
-      profile,
-      messages,
-      tools: getToolDefinitions(desktopConnected),
-      thinkingEffort: parsed.data.thinkingEffort,
-      requestSignal: request.signal,
-    })
-
-    if (completion.toolCalls.length > 1) {
-      throw new ModelToolCallError('The model requested more than one action in a single step. Please retry.')
-    }
-
-    const action =
-      completion.toolCalls.length === 1
-        ? parseAgentToolCall(completion.toolCalls[0], desktopConnected)
-        : null
-
-    const response: AgentStepResponse = {
-      message: completion.content.slice(0, 6000),
-      action,
-    }
-
-    return jsonResponse(response)
-  } catch (error) {
-    if (error instanceof ModelToolCallError) {
-      // The model made a recoverable mistake: let the browser feed the reason
-      // back to it and retry instead of ending the whole run.
-      const body: AgentStepErrorResponse = {
-        error: error.message.slice(0, 1000),
-        retryable: true,
+  const encoder = new TextEncoder()
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: AgentStepStreamEvent) => {
+        try {
+          controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'))
+        } catch {
+          // The client disconnected mid-stream; the request signal already
+          // cancelled the upstream model call.
+        }
       }
-      return jsonResponse(body, 422)
-    }
-    if (error instanceof ModelEndpointError) {
-      return errorResponse(error.message, 400)
-    }
-    if (error instanceof AiProviderError) {
-      return errorResponse(error.message, error.httpStatus)
-    }
 
-    console.error('Agent step failed.', error)
-    return errorResponse('The agent could not complete this step.', 500)
-  }
+      try {
+        const completion = await requestAgentStep({
+          profile,
+          messages,
+          tools: getToolDefinitions(desktopConnected),
+          thinkingEffort: parsed.data.thinkingEffort,
+          requestSignal: request.signal,
+          onDelta: (text) => send({ type: 'delta', text }),
+        })
+
+        let action: AgentAction | null = null
+        if (completion.toolCalls.length > 1) {
+          throw new ModelToolCallError('The model requested more than one action in a single step. Please retry.')
+        } else if (completion.toolCalls.length === 1) {
+          action = parseAgentToolCall(completion.toolCalls[0], desktopConnected)
+        }
+
+        send({ type: 'done', message: completion.content.slice(0, 6000), action })
+      } catch (error) {
+        if (error instanceof ModelToolCallError) {
+          // The model made a recoverable mistake: let the browser feed the reason
+          // back to it and retry instead of ending the whole run.
+          send({ type: 'error', error: error.message.slice(0, 1000), retryable: true })
+        } else if (error instanceof ModelEndpointError) {
+          send({ type: 'error', error: error.message.slice(0, 1000), retryable: false })
+        } else if (error instanceof AiProviderError) {
+          send({ type: 'error', error: error.message.slice(0, 1000), retryable: false })
+        } else {
+          console.error('Agent step failed.', error)
+          send({ type: 'error', error: 'The agent could not complete this step.', retryable: false })
+        }
+      } finally {
+        try {
+          controller.close()
+        } catch {
+          // Already closed; nothing to do.
+        }
+      }
+    },
+    cancel() {
+      // The client went away; nothing to clean up — the upstream fetch is
+      // already tied to the request signal.
+    },
+  })
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
 }

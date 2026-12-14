@@ -225,14 +225,37 @@ export const agentStepRequestSchema = z
 
 export type AgentStepRequest = z.infer<typeof agentStepRequestSchema>
 
-export const agentStepResponseSchema = z
-  .object({
-    message: z.string().max(6000),
-    action: agentActionSchema.nullable(),
-  })
-  .strict()
+/**
+ * Server-sent events for the streaming agent step. The response is
+ * newline-delimited JSON (NDJSON), one event per line:
+ * - `delta`: a slice of the assistant message text as the model produced it
+ * - `done`: terminal event; carries the final message and the validated action
+ * - `error`: terminal event; carries the failure reason
+ */
+export const agentStepStreamEventSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('delta'),
+      text: z.string().min(1).max(20_000),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('done'),
+      message: z.string().max(6000),
+      action: agentActionSchema.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('error'),
+      error: z.string().min(1).max(1000),
+      retryable: z.boolean(),
+    })
+    .strict(),
+])
 
-export type AgentStepResponse = z.infer<typeof agentStepResponseSchema>
+export type AgentStepStreamEvent = z.infer<typeof agentStepStreamEventSchema>
 
 /**
  * A rejected step the model can recover from (for example invalid tool

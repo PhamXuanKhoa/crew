@@ -51,12 +51,43 @@ const completionSchema = z.object({
     .min(1),
 })
 
+/** Lenient shape for one SSE chunk from an OpenAI-compatible stream. */
+const streamChunkSchema = z.object({
+  choices: z
+    .array(
+      z.object({
+        delta: z
+          .object({
+            content: z.unknown().optional(),
+            tool_calls: z
+              .array(
+                z.object({
+                  index: z.number().optional(),
+                  id: z.unknown().optional(),
+                  function: z
+                    .object({
+                      name: z.unknown().optional(),
+                      arguments: z.unknown().optional(),
+                    })
+                    .optional(),
+                })
+              )
+              .nullish(),
+          })
+          .nullish(),
+      })
+    )
+    .min(1),
+})
+
 export interface ChatCompletionRequest {
   profile: ModelProfile & { apiKey?: string }
   messages: OpenAiChatMessage[]
   tools: OpenAiToolDefinition[]
   thinkingEffort?: ThinkingEffort
   requestSignal?: AbortSignal
+  /** Called with each text delta as the model produces it. */
+  onDelta?: (text: string) => void
 }
 
 export interface ChatCompletionResult {
@@ -128,14 +159,201 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+interface PendingToolCall {
+  id: string
+  name: string
+  arguments: string
+}
+
+function applyToolCallDelta(pending: PendingToolCall[], raw: {
+  index?: number
+  id?: unknown
+  function?: { name?: unknown; arguments?: unknown } | null
+}): void {
+  const index =
+    typeof raw.index === 'number' && Number.isInteger(raw.index) && raw.index >= 0 ? raw.index : 0
+
+  while (pending.length <= index) {
+    pending.push({ id: '', name: '', arguments: '' })
+  }
+  const entry = pending[index]
+
+  if (typeof raw.id === 'string' && raw.id.trim()) entry.id = raw.id
+
+  const fn = raw.function
+  if (fn) {
+    // OpenAI emits tool call name/arguments as fragments; concatenate them.
+    if (typeof fn.name === 'string') entry.name += fn.name
+    if (typeof fn.arguments === 'string') entry.arguments += fn.arguments
+  }
+}
+
+function finalizeToolCalls(pending: PendingToolCall[]): RawToolCall[] {
+  return pending
+    .filter((call) => call.name.trim() || call.id.trim() || call.arguments.trim())
+    .map((call, index) => {
+      if (!call.name.trim()) {
+        throw new AiProviderError('The model returned a tool call without a name.')
+      }
+      return {
+        id: call.id.trim() || `call-${index}`,
+        name: call.name.trim(),
+        arguments: call.arguments,
+      }
+    })
+}
+
+function finalizeCompletion(content: string, toolCalls: RawToolCall[]): ChatCompletionResult {
+  const trimmedContent = content.trim()
+  if (trimmedContent.length === 0 && toolCalls.length === 0) {
+    throw new BlankModelResponseError()
+  }
+  return { content: trimmedContent, toolCalls }
+}
+
+function parsePlainCompletion(parsedJson: unknown): ChatCompletionResult {
+  const parsed = completionSchema.safeParse(parsedJson)
+  if (!parsed.success) {
+    throw new AiProviderError('The AI provider returned an unexpected response shape.')
+  }
+
+  const message = parsed.data.choices[0].message
+  const content = contentToText(message.content)
+
+  const toolCalls: RawToolCall[] = (message.tool_calls ?? []).map((call, index) => {
+    if (!call.function.name.trim()) {
+      throw new AiProviderError('The model returned a tool call without a name.')
+    }
+
+    const args =
+      typeof call.function.arguments === 'string'
+        ? call.function.arguments
+        : JSON.stringify(call.function.arguments ?? {})
+
+    return {
+      id: call.id?.trim() || `call-${index}`,
+      name: call.function.name.trim(),
+      arguments: args,
+    }
+  })
+
+  return finalizeCompletion(content, toolCalls)
+}
+
+async function readStreamingResponse(
+  response: Response,
+  onDelta?: (text: string) => void
+): Promise<ChatCompletionResult> {
+  if (!response.body) {
+    throw new AiProviderError('The AI provider returned an unreadable response.')
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let content = ''
+  const pendingToolCalls: PendingToolCall[] = []
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+
+      buffer += decoder.decode(value, { stream: true })
+
+      for (;;) {
+        const newlineIndex = buffer.indexOf('\n')
+        if (newlineIndex === -1) break
+
+        const line = buffer.slice(0, newlineIndex).trim()
+        buffer = buffer.slice(newlineIndex + 1)
+
+        if (!line.startsWith('data:')) continue
+        const data = line.slice(5).trim()
+        // [DONE] sentinel and empty data lines carry no payload.
+        if (!data || data === '[DONE]') continue
+
+        let chunk: unknown
+        try {
+          chunk = JSON.parse(data)
+        } catch {
+          // Malformed SSE chunks are tolerated: a partial stream must not
+          // fail the whole completion.
+          continue
+        }
+
+        const parsed = streamChunkSchema.safeParse(chunk)
+        if (!parsed.success) continue
+
+        const delta = parsed.data.choices[0]?.delta
+        if (!delta) continue
+
+        const text = contentToText(delta.content)
+        if (text) {
+          content += text
+          if (content.length > 2_000_000) {
+            throw new AiProviderError('The model response was too large.')
+          }
+          onDelta?.(text)
+        }
+
+        if (Array.isArray(delta.tool_calls)) {
+          for (const call of delta.tool_calls) {
+            applyToolCallDelta(pendingToolCalls, call)
+          }
+        }
+      }
+    }
+
+    // Flush the decoder and any trailing line so the final chunk is not lost.
+    buffer += decoder.decode()
+    if (buffer.trim()) {
+      const line = buffer.trim()
+      if (line.startsWith('data:')) {
+        const data = line.slice(5).trim()
+        if (data && data !== '[DONE]') {
+          try {
+            const parsed = streamChunkSchema.safeParse(JSON.parse(data))
+            if (parsed.success) {
+              const delta = parsed.data.choices[0]?.delta
+              if (delta) {
+                const text = contentToText(delta.content)
+                if (text) {
+                  content += text
+                  onDelta?.(text)
+                }
+                if (Array.isArray(delta.tool_calls)) {
+                  for (const call of delta.tool_calls) {
+                    applyToolCallDelta(pendingToolCalls, call)
+                  }
+                }
+              }
+            }
+          } catch {
+            // Ignore a truncated final event.
+          }
+        }
+      }
+    }
+  } finally {
+    try {
+      reader.releaseLock()
+    } catch {
+      // The stream may already be closed; nothing to release.
+    }
+  }
+
+  return finalizeCompletion(content, finalizeToolCalls(pendingToolCalls))
+}
+
 interface AttemptParams {
   profile: ChatCompletionRequest['profile']
   messages: OpenAiChatMessage[]
   tools: OpenAiToolDefinition[]
   thinkingEffort?: ThinkingEffort
   requestSignal?: AbortSignal
-  /** Remaining wall-clock budget for this attempt, in milliseconds. */
   budgetMs: number
+  onDelta?: (text: string) => void
 }
 
 async function attemptAgentStep({
@@ -145,6 +363,7 @@ async function attemptAgentStep({
   thinkingEffort,
   requestSignal,
   budgetMs,
+  onDelta,
 }: AttemptParams): Promise<ChatCompletionResult> {
   let url: URL
   try {
@@ -162,7 +381,7 @@ async function attemptAgentStep({
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    Accept: 'application/json',
+    Accept: 'text/event-stream',
   }
   if (profile.apiKey) {
     headers.Authorization = `Bearer ${profile.apiKey}`
@@ -180,7 +399,7 @@ async function attemptAgentStep({
         tool_choice: 'auto',
         temperature: 0.2,
         max_tokens: 1200,
-        stream: false,
+        stream: true,
         ...(thinkingEffort && thinkingEffort !== 'auto'
           ? { reasoning_effort: thinkingEffort }
           : {}),
@@ -201,15 +420,41 @@ async function attemptAgentStep({
     throw new AiProviderError('Unable to reach the model endpoint. Check the URL and network.')
   }
 
-  const announcedLength = Number(response.headers.get('content-length') ?? '0')
-  if (Number.isFinite(announcedLength) && announcedLength > 2_000_000) {
-    clearTimeout(timeoutId)
-    throw new AiProviderError('The model response was too large.')
-  }
-
-  let body: string
   try {
-    body = await response.text()
+    const announcedLength = Number(response.headers.get('content-length') ?? '0')
+    if (Number.isFinite(announcedLength) && announcedLength > 2_000_000 && !response.headers.get('content-type')?.includes('text/event-stream')) {
+      throw new AiProviderError('The model response was too large.')
+    }
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '')
+      const detail = body.replace(/\s+/g, ' ').trim().slice(0, 300)
+      throw new AiProviderError(
+        `The AI provider returned HTTP ${response.status}${detail ? `: ${detail}` : '.'}`
+      )
+    }
+
+    const contentType = response.headers.get('content-type') ?? ''
+    const isStreaming = contentType.toLowerCase().includes('text/event-stream')
+
+    if (isStreaming) {
+      return await readStreamingResponse(response, onDelta)
+    }
+
+    // Fallback for endpoints that ignore stream:true — read the full body.
+    const body = await response.text()
+    if (body.length > 2_000_000) {
+      throw new AiProviderError('The model response was too large.')
+    }
+
+    let parsedJson: unknown
+    try {
+      parsedJson = JSON.parse(body)
+    } catch {
+      throw new AiProviderError('The AI provider returned a non-JSON response.')
+    }
+
+    return parsePlainCompletion(parsedJson)
   } catch (error) {
     if (timeoutController.signal.aborted) {
       throw new AiProviderError('The model request timed out.', 504)
@@ -217,60 +462,10 @@ async function attemptAgentStep({
     if (requestSignal?.aborted) {
       throw new AiProviderError('The request was cancelled.', 499)
     }
-    console.error('Unable to read the model response.', error)
-    throw new AiProviderError('Unable to read the model response.')
+    throw error
   } finally {
     clearTimeout(timeoutId)
   }
-
-  if (body.length > 2_000_000) {
-    throw new AiProviderError('The model response was too large.')
-  }
-
-  if (!response.ok) {
-    const detail = body.replace(/\s+/g, ' ').trim().slice(0, 300)
-    throw new AiProviderError(
-      `The AI provider returned HTTP ${response.status}${detail ? `: ${detail}` : '.'}`
-    )
-  }
-
-  let parsedJson: unknown
-  try {
-    parsedJson = JSON.parse(body)
-  } catch {
-    throw new AiProviderError('The AI provider returned a non-JSON response.')
-  }
-
-  const parsed = completionSchema.safeParse(parsedJson)
-  if (!parsed.success) {
-    throw new AiProviderError('The AI provider returned an unexpected response shape.')
-  }
-
-  const message = parsed.data.choices[0].message
-  const content = contentToText(message.content).trim()
-
-  const toolCalls: RawToolCall[] = (message.tool_calls ?? []).map((call, index) => {
-    if (!call.function.name.trim()) {
-      throw new AiProviderError('The model returned a tool call without a name.')
-    }
-
-    const args =
-      typeof call.function.arguments === 'string'
-        ? call.function.arguments
-        : JSON.stringify(call.function.arguments ?? {})
-
-    return {
-      id: call.id?.trim() || `call-${index}`,
-      name: call.function.name.trim(),
-      arguments: args,
-    }
-  })
-
-  if (content.length === 0 && toolCalls.length === 0) {
-    throw new BlankModelResponseError()
-  }
-
-  return { content, toolCalls }
 }
 
 export async function requestAgentStep({
@@ -279,6 +474,7 @@ export async function requestAgentStep({
   tools,
   thinkingEffort,
   requestSignal,
+  onDelta,
 }: ChatCompletionRequest): Promise<ChatCompletionResult> {
   const startedAt = Date.now()
   const overallTimeoutMs = env.AI_REQUEST_TIMEOUT_MS
@@ -302,6 +498,7 @@ export async function requestAgentStep({
         thinkingEffort,
         requestSignal,
         budgetMs: remainingMs,
+        onDelta,
       })
     } catch (error) {
       const isBlankResponse = error instanceof BlankModelResponseError

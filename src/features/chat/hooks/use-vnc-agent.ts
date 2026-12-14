@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import {
   agentStepErrorResponseSchema,
-  agentStepResponseSchema,
+  agentStepStreamEventSchema,
+  type AgentAction,
   type AgentHistoryEntry,
 } from '../lib/agent-schema'
 import {
@@ -18,6 +19,14 @@ import type { AgentStep, ThinkingEffort } from '../types'
 
 /** Stop only after repeated rejections so a non-compliant model cannot loop forever. */
 const MAX_CONSECUTIVE_STEP_ERRORS = 3
+
+/** Minimum interval between streamed-text updates flushed to the store. */
+const CONTENT_FLUSH_INTERVAL_MS = 100
+
+/** Newline-delimited events per step; the server slices each event to a safe size. */
+type StreamResult =
+  | { kind: 'done'; message: string; action: AgentAction | null }
+  | { kind: 'error'; error: string; retryable: boolean }
 
 export interface PendingQuestion {
   id: string
@@ -43,6 +52,85 @@ function createId(prefix: string): string {
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message
   return 'Something went wrong while talking to the model.'
+}
+
+/**
+ * Reads the newline-delimited JSON event stream produced by the agent step
+ * route. Text deltas are forwarded to `onDelta` as they arrive.
+ */
+async function readAgentStepStream(
+  response: Response,
+  onDelta: (text: string) => void
+): Promise<StreamResult> {
+  if (!response.body) {
+    throw new Error('The agent returned an invalid response.')
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  const terminal: {
+    done: { message: string; action: AgentAction | null } | null
+    error: { error: string; retryable: boolean } | null
+  } = { done: null, error: null }
+
+  const processLine = (line: string) => {
+    const trimmed = line.trim()
+    if (!trimmed) return
+
+    let event: unknown
+    try {
+      event = JSON.parse(trimmed)
+    } catch {
+      return // Ignore malformed lines rather than failing the whole stream.
+    }
+
+    const parsed = agentStepStreamEventSchema.safeParse(event)
+    if (!parsed.success) return
+
+    const { type } = parsed.data
+    if (type === 'delta') {
+      onDelta(parsed.data.text)
+    } else if (type === 'done') {
+      terminal.done = { message: parsed.data.message, action: parsed.data.action }
+    } else {
+      terminal.error = { error: parsed.data.error, retryable: parsed.data.retryable }
+    }
+  }
+
+  try {
+    for (;;) {
+      const { done: readerDone, value } = await reader.read()
+      if (readerDone) break
+
+      buffer += decoder.decode(value, { stream: true })
+
+      for (;;) {
+        const newlineIndex = buffer.indexOf('\n')
+        if (newlineIndex === -1) break
+        processLine(buffer.slice(0, newlineIndex))
+        buffer = buffer.slice(newlineIndex + 1)
+      }
+    }
+
+    // Flush the decoder and any trailing line.
+    buffer += decoder.decode()
+    if (buffer.trim()) processLine(buffer)
+  } finally {
+    try {
+      reader.releaseLock()
+    } catch {
+      // The stream may already be closed; nothing to release.
+    }
+  }
+
+  if (terminal.error) {
+    return { kind: 'error', error: terminal.error.error, retryable: terminal.error.retryable }
+  }
+  if (terminal.done) {
+    return { kind: 'done', message: terminal.done.message, action: terminal.done.action }
+  }
+  throw new Error('The agent returned an invalid response.')
 }
 
 export function useVncAgent(controllerRef: RefObject<VncAgentController | null>) {
@@ -138,14 +226,34 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
       let content = ''
       let consecutiveStepErrors = 0
 
+      // Streamed text is flushed to the store on a throttle: content arrives
+      // per-token and the store persists to localStorage on every change.
+      let flushTimer: ReturnType<typeof setTimeout> | null = null
+      const scheduleFlush = () => {
+        if (flushTimer != null) return
+        flushTimer = setTimeout(() => {
+          flushTimer = null
+          updateContent(conversationId, assistantMessageId, content)
+        }, CONTENT_FLUSH_INTERVAL_MS)
+      }
+      const flushContent = () => {
+        if (flushTimer != null) {
+          clearTimeout(flushTimer)
+          flushTimer = null
+        }
+        updateContent(conversationId, assistantMessageId, content)
+      }
+
       const addStep = (step: AgentStep) => {
         appendStep(conversationId, assistantMessageId, step)
         return step.id
       }
 
-      const appendContent = (text: string) => {
+      // A step's final message is appended after the step completes, so the
+      // user sees paragraph breaks between steps rather than one long run.
+      const appendFinalContent = (text: string) => {
         if (!text.trim()) return
-        content = content ? `${content}\n\n${text}` : text
+        content = content ? `${content}\n\n${text.trim()}` : text.trim()
         updateContent(conversationId, assistantMessageId, content)
       }
 
@@ -155,6 +263,12 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
 
           const vnc = controllerRef.current
           const screenshot = vnc?.isConnected() ? vnc.captureScreenshot() : null
+
+          const baseContent = content
+          // Keep the persisted message from growing without bound: a runaway
+          // model completion would otherwise flood localStorage.
+          const contentCap = 12_000
+          let attemptContent = ''
 
           const response = await fetch('/api/agent/step', {
             method: 'POST',
@@ -177,10 +291,34 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
             const serverError = errorPayload.success
               ? errorPayload.data.error
               : `The agent request failed (HTTP ${response.status}).`
+            throw new Error(serverError)
+          }
 
-            if (response.status === 422 && errorPayload.success && errorPayload.data.retryable) {
+          const streamResult = await readAgentStepStream(response, (text: string) => {
+            const remaining = contentCap - content.length
+            if (remaining <= 0) return
+            const keep = text.length > remaining ? text.slice(0, remaining) : text
+            attemptContent += keep
+            content = content ? content + keep : keep
+            scheduleFlush()
+          })
+
+          flushContent()
+
+          if (streamResult.kind === 'error') {
+            // The attempt failed: retract the text it streamed so a retry does
+            // not duplicate it. Fatal errors keep the partial text instead —
+            // the user saw something worth keeping.
+            if (streamResult.retryable) {
+              if (content !== baseContent) {
+                content = baseContent
+                updateContent(conversationId, assistantMessageId, content)
+              }
+            }
+
+            if (streamResult.retryable) {
               consecutiveStepErrors += 1
-              const feedback = errorPayload.data.error.slice(0, 1000)
+              const feedback = streamResult.error.slice(0, 1000)
 
               addStep({
                 id: createId('step'),
@@ -202,19 +340,22 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
               continue
             }
 
-            throw new Error(serverError)
-          }
-
-          const parsed = agentStepResponseSchema.safeParse(await response.json())
-          if (!parsed.success) {
-            throw new Error('The agent returned an invalid response.')
+            throw new Error(streamResult.error)
           }
 
           consecutiveStepErrors = 0
 
-          const { message, action } = parsed.data
+          // Canonical content: the streamed text plus a paragraph break per step.
+          const attemptText = attemptContent.trim()
+          if (attemptText) {
+            content = baseContent ? `${baseContent}\n\n${attemptText}` : attemptText
+          } else {
+            content = baseContent
+          }
+          updateContent(conversationId, assistantMessageId, content)
+
+          const { message, action } = streamResult
           if (message) {
-            appendContent(message)
             history.push({ role: 'assistant', content: message.slice(0, 4000) })
           }
 
@@ -269,7 +410,7 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
             })
             const summary = action.args.summary.trim()
             if (summary && !content.includes(summary)) {
-              appendContent(summary)
+              appendFinalContent(summary)
             }
             break
           }
@@ -340,10 +481,15 @@ export function useVncAgent(controllerRef: RefObject<VncAgentController | null>)
           status: 'error',
         })
         if (!content.trim()) {
-          appendContent(`I couldn't complete that: ${detail}`)
+          appendFinalContent(`I couldn't complete that: ${detail}`)
         }
       } finally {
         if (runIdRef.current === runId) {
+          if (flushTimer != null) {
+            clearTimeout(flushTimer)
+            flushTimer = null
+          }
+          updateContent(conversationId, assistantMessageId, content)
           abortRef.current = null
           useChatStore.getState().setStreaming(false)
         }
