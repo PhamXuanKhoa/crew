@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   PanelLeftClose,
   Plus,
@@ -9,6 +9,7 @@ import {
 import { useChatStore } from '../../store/use-chat-store'
 import { groupConversationsByDate } from '../../lib/date-utils'
 import { ChatHistoryGroup } from './chat-history-group'
+import { ConfirmDeleteConversationDialog } from './confirm-delete-dialog'
 import { SidebarSettings } from './sidebar-settings'
 import { RandomAvatar } from './random-avatar'
 
@@ -23,10 +24,15 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
   const selectConversation = useChatStore((s) => s.selectConversation)
   const deleteConversation = useChatStore((s) => s.deleteConversation)
   const toggleSidebar = useChatStore((s) => s.toggleSidebar)
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
   const grouped = useMemo(() => {
     return groupConversationsByDate(conversations)
   }, [conversations])
+
+  const pendingDelete = pendingDeleteId
+    ? (conversations.find((conv) => conv.id === pendingDeleteId) ?? null)
+    : null
 
   const handleNewChat = () => {
     resetToNewChat()
@@ -40,6 +46,15 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
     if (onCloseMobile) {
       onCloseMobile()
     }
+  }
+
+  const handleDeleteRequest = (id: string) => {
+    setPendingDeleteId(id)
+  }
+
+  const handleDeleteConfirm = (id: string) => {
+    deleteConversation(id)
+    setPendingDeleteId(null)
   }
 
   return (
@@ -90,28 +105,28 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
               conversations={grouped.today}
               activeId={currentConversationId}
               onSelect={handleSelect}
-              onDelete={deleteConversation}
+              onDelete={handleDeleteRequest}
             />
             <ChatHistoryGroup
               label="Yesterday"
               conversations={grouped.yesterday}
               activeId={currentConversationId}
               onSelect={handleSelect}
-              onDelete={deleteConversation}
+              onDelete={handleDeleteRequest}
             />
             <ChatHistoryGroup
               label="Previous 7 Days"
               conversations={grouped.previous7Days}
               activeId={currentConversationId}
               onSelect={handleSelect}
-              onDelete={deleteConversation}
+              onDelete={handleDeleteRequest}
             />
             <ChatHistoryGroup
               label="Older"
               conversations={grouped.older}
               activeId={currentConversationId}
               onSelect={handleSelect}
-              onDelete={deleteConversation}
+              onDelete={handleDeleteRequest}
             />
           </>
         )}
@@ -119,6 +134,15 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
 
       {/* Settings */}
       <SidebarSettings />
+
+      <ConfirmDeleteConversationDialog
+        conversation={pendingDelete}
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteId(null)
+        }}
+        onConfirm={handleDeleteConfirm}
+      />
     </aside>
   )
 }
