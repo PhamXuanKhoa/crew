@@ -16,6 +16,18 @@ export class AiProviderError extends Error {
   }
 }
 
+/** Internal marker for the one failure that is worth an automatic retry. */
+class BlankModelResponseError extends Error {
+  constructor() {
+    super('The model returned an empty response.')
+    this.name = 'BlankModelResponseError'
+  }
+}
+
+/** Blank responses are usually a transient hiccup; retry with a short backoff. */
+const MAX_BLANK_RETRIES = 2
+const RETRY_BACKOFF_MS = [300, 600]
+
 const completionSchema = z.object({
   choices: z
     .array(
@@ -95,13 +107,45 @@ function combineSignals(signals: AbortSignal[]): AbortSignal {
   return controller.signal
 }
 
-export async function requestAgentStep({
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new AiProviderError('The request was cancelled.', 499))
+      return
+    }
+
+    const timeoutId = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+
+    const onAbort = () => {
+      clearTimeout(timeoutId)
+      signal?.removeEventListener('abort', onAbort)
+      reject(new AiProviderError('The request was cancelled.', 499))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+interface AttemptParams {
+  profile: ChatCompletionRequest['profile']
+  messages: OpenAiChatMessage[]
+  tools: OpenAiToolDefinition[]
+  thinkingEffort?: ThinkingEffort
+  requestSignal?: AbortSignal
+  /** Remaining wall-clock budget for this attempt, in milliseconds. */
+  budgetMs: number
+}
+
+async function attemptAgentStep({
   profile,
   messages,
   tools,
   thinkingEffort,
   requestSignal,
-}: ChatCompletionRequest): Promise<ChatCompletionResult> {
+  budgetMs,
+}: AttemptParams): Promise<ChatCompletionResult> {
   let url: URL
   try {
     url = buildChatCompletionsUrl(profile.endpoint)
@@ -111,7 +155,7 @@ export async function requestAgentStep({
   await assertSafeModelEndpoint(url)
 
   const timeoutController = new AbortController()
-  const timeoutId = setTimeout(() => timeoutController.abort(), env.AI_REQUEST_TIMEOUT_MS)
+  const timeoutId = setTimeout(() => timeoutController.abort(), Math.max(budgetMs, 1))
   const signal = requestSignal
     ? combineSignals([requestSignal, timeoutController.signal])
     : timeoutController.signal
@@ -223,10 +267,59 @@ export async function requestAgentStep({
   })
 
   if (content.length === 0 && toolCalls.length === 0) {
-    throw new AiProviderError('The model returned an empty response.')
+    throw new BlankModelResponseError()
   }
 
   return { content, toolCalls }
+}
+
+export async function requestAgentStep({
+  profile,
+  messages,
+  tools,
+  thinkingEffort,
+  requestSignal,
+}: ChatCompletionRequest): Promise<ChatCompletionResult> {
+  const startedAt = Date.now()
+  const overallTimeoutMs = env.AI_REQUEST_TIMEOUT_MS
+  const totalAttempts = 1 + MAX_BLANK_RETRIES
+
+  for (let attempt = 0; attempt < totalAttempts; attempt++) {
+    if (requestSignal?.aborted) {
+      throw new AiProviderError('The request was cancelled.', 499)
+    }
+
+    const remainingMs = overallTimeoutMs - (Date.now() - startedAt)
+    if (remainingMs <= 0) {
+      throw new AiProviderError('The model request timed out.', 504)
+    }
+
+    try {
+      return await attemptAgentStep({
+        profile,
+        messages,
+        tools,
+        thinkingEffort,
+        requestSignal,
+        budgetMs: remainingMs,
+      })
+    } catch (error) {
+      const isBlankResponse = error instanceof BlankModelResponseError
+      if (isBlankResponse && attempt < totalAttempts - 1) {
+        // A blank response is almost always transient. Retry with a short
+        // backoff instead of killing the whole agent run.
+        console.warn(`Model returned a blank response (attempt ${attempt + 1}/${totalAttempts}); retrying.`)
+        await delay(RETRY_BACKOFF_MS[attempt], requestSignal)
+        continue
+      }
+      if (isBlankResponse) {
+        throw new AiProviderError(error.message)
+      }
+      throw error
+    }
+  }
+
+  throw new AiProviderError('The model returned an empty response.')
 }
 
 export { buildAgentMessages }
