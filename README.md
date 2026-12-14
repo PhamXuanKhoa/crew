@@ -1,4 +1,4 @@
-# Dots — AI VNC desktop agent
+# Crew — AI VNC desktop agent
 
 A 100% Next.js computer-use app. The selected AI model sees screenshots of a remote
 desktop, drives it through noVNC (mouse, keyboard, scrolling), and can pause to ask

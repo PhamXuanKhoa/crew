@@ -11,7 +11,7 @@ export interface OpenAiChatMessage {
   content: string | OpenAiContentPart[]
 }
 
-const SYSTEM_PROMPT = `You are Dots, a computer-use agent operating a remote desktop through VNC for the user.
+const SYSTEM_PROMPT = `You are Crew, a computer-use agent operating a remote desktop through VNC for the user.
 
 You receive a screenshot of the remote desktop on each turn. The screenshot is the only source of truth about the screen: never claim to see something that is not visible in it.
 

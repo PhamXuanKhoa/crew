@@ -17,7 +17,7 @@ const SERVER_ORIGIN = `http://${SERVER_HOST}:${SERVER_PORT}`
 const DEV_ORIGIN = 'http://localhost:3000'
 
 const SECRET_FILE_NAME = 'model-credentials.secret'
-const LOG_FILE_NAME = 'dots-desktop.log'
+const LOG_FILE_NAME = 'crew-desktop.log'
 const MIN_SECRET_LENGTH = 32
 
 const isDev = process.argv.includes('--dev')
@@ -56,12 +56,43 @@ function standaloneRoot(): string {
  * saved key undecryptable. Generate it once on first run and keep it in the
  * user data directory.
  */
+function findLegacySecretPath(): string | null {
+  // The pre-rename app stored its secret in a user data folder named after
+  // the old product (packaged builds) or package (dev builds).
+  const appData = app.getPath('appData')
+  for (const folder of ['Dots', 'dots']) {
+    const candidate = path.join(appData, folder, SECRET_FILE_NAME)
+    if (existsSync(candidate)) return candidate
+  }
+  return null
+}
+
 function getOrCreateSecret(): string {
   const secretPath = path.join(app.getPath('userData'), SECRET_FILE_NAME)
 
   if (existsSync(secretPath)) {
     const existing = readFileSync(secretPath, 'utf8').trim()
     if (existing.length >= MIN_SECRET_LENGTH) return existing
+  }
+
+  // Pre-rename migration: reuse the secret kept by the old install so model
+  // credentials encrypted before the rename stay decryptable.
+  const legacyPath = findLegacySecretPath()
+  if (legacyPath) {
+    const legacy = readFileSync(legacyPath, 'utf8').trim()
+    if (legacy.length >= MIN_SECRET_LENGTH) {
+      try {
+        writeFileSync(secretPath, legacy, { mode: 0o600 })
+        try {
+          chmodSync(secretPath, 0o600)
+        } catch {
+          // Best effort: not every filesystem honours POSIX permission bits.
+        }
+      } catch {
+        // Best effort: the secret is still returned and used this launch.
+      }
+      return legacy
+    }
   }
 
   const secret = randomBytes(32).toString('hex')
@@ -218,7 +249,7 @@ if (!app.requestSingleInstanceLock()) {
         } catch (error) {
           log(`Startup failed: ${String(error)}`)
           dialog.showErrorBox(
-            'Dots failed to start',
+            'Crew failed to start',
             `The embedded server did not become ready.\n\nLog file:\n${logPath()}`
           )
           app.quit()

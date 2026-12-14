@@ -15,8 +15,8 @@ const fontMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Dots",
-  description: "Dots web UI clone built with Next.js and Tailwind CSS",
+  title: "Crew",
+  description: "Crew web UI clone built with Next.js and Tailwind CSS",
   icons: {
     icon: "/favicon.ico",
   },

@@ -71,7 +71,7 @@ export function UserProfile() {
           <button
             onClick={() => {
               setIsOpen(false)
-              alert('Dots Plus: Access GPT-4o, unlimited image generation, and custom GPTs.')
+              alert('Crew Plus: Access GPT-4o, unlimited image generation, and custom GPTs.')
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-[#ececec] transition hover:bg-[#282828]"
           >

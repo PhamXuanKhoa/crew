@@ -13,6 +13,24 @@ import {
 } from '../types'
 import type { VncConnection } from '../lib/vnc'
 
+const STORAGE_KEY = 'crew_storage'
+const LEGACY_STORAGE_KEY = 'Dots_clone_storage'
+
+// One-time migration from the pre-rename storage key. The data is copied
+// before zustand/persist reads localStorage, then the legacy key is removed.
+if (typeof window !== 'undefined') {
+  try {
+    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY)
+    if (legacy !== null && !window.localStorage.getItem(STORAGE_KEY)) {
+      window.localStorage.setItem(STORAGE_KEY, legacy)
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY)
+    }
+  } catch {
+    // localStorage may be unavailable (private mode, blocked storage).
+    // The store falls back to an in-memory state, like any other load error.
+  }
+}
+
 interface ChatState {
   conversations: Conversation[]
   currentConversationId: string | null
@@ -410,7 +428,7 @@ export const useChatStore = create<ChatState>()(
       setMobileSidebarOpen: (isMobileSidebarOpen) => set({ isMobileSidebarOpen }),
     }),
     {
-      name: 'Dots_clone_storage',
+      name: STORAGE_KEY,
       version: 2,
       storage: createJSONStorage(() => localStorage),
       // Only chat history and UI state persist. Model profiles, including API

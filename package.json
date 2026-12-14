@@ -1,5 +1,5 @@
 {
-  "name": "dots",
+  "name": "crew",
   "version": "0.0.1",
   "type": "module",
   "private": true,
@@ -51,8 +51,8 @@
     "typescript": "^5"
   },
   "build": {
-    "appId": "com.khoa.dots",
-    "productName": "Dots",
+    "appId": "com.khoa.crew",
+    "productName": "Crew",
     "directories": {
       "output": "dist"
     },

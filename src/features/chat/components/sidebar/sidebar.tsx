@@ -49,7 +49,7 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
         {/* Random Avatar logo from /public/avatars/ */}
         <div className="flex items-center gap-2.5 px-1">
           <RandomAvatar className="h-7 w-7" size={28} />
-          <span className="font-semibold text-sm tracking-tight text-foreground">Dots</span>
+          <span className="font-semibold text-sm tracking-tight text-foreground">Crew</span>
         </div>
 
         {/* Desktop collapse toggle */}

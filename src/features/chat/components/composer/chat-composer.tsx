@@ -85,7 +85,7 @@ export function ChatComposer({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={noModelSelected ? 'Select a model to start chatting' : 'Message Dots'}
+            placeholder={noModelSelected ? 'Select a model to start chatting' : 'Message Crew'}
             disabled={disabled}
             className="w-full resize-none border-none bg-transparent px-2 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
             style={{ maxHeight: '200px' }}
@@ -200,7 +200,7 @@ export function ChatComposer({
 
       {/* Disclaimer */}
       <div className="py-2 text-center text-[11px] text-[#8e8e8e]">
-        Dots can make mistakes. Check important info.
+        Crew can make mistakes. Check important info.
       </div>
     </div>
   )
