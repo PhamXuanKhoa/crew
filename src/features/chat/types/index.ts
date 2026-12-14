@@ -30,6 +30,12 @@ export interface Conversation {
   id: string
   title: string
   messages: ChatMessage[]
+  /**
+   * The agent avatar (1–9) shown for this conversation. Optional on legacy
+   * data: conversations persisted before the avatar feature derive a stable
+   * fallback id instead.
+   */
+  agentAvatarId?: number
   createdAt: number
   updatedAt: number
 }

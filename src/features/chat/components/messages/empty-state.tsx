@@ -3,9 +3,12 @@
 import React from 'react'
 import { GraduationCap, Film, Mail, RefreshCw } from 'lucide-react'
 import { RandomAvatar } from '../sidebar/random-avatar'
+import { AgentAvatar } from '../agent-avatar'
 
 interface EmptyStateProps {
   hasSelectedModel: boolean
+  /** Agent avatar of the active conversation, or null for the brand (new chat) state. */
+  agentAvatarId: number | null
   onSelectSuggestion: (prompt: string) => void
 }
 
@@ -17,7 +20,7 @@ interface SuggestionCardItem {
   icon: React.ReactNode
 }
 
-export function EmptyState({ hasSelectedModel, onSelectSuggestion }: EmptyStateProps) {
+export function EmptyState({ hasSelectedModel, agentAvatarId, onSelectSuggestion }: EmptyStateProps) {
   const suggestions: SuggestionCardItem[] = [
     {
       id: 'movie-ticket',
@@ -51,8 +54,13 @@ export function EmptyState({ hasSelectedModel, onSelectSuggestion }: EmptyStateP
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-4 py-8 text-center">
-      {/* Brand Avatar */}
-      <RandomAvatar className="mb-4 h-12 w-12 border border-[#383838]" size={48} />
+      {/* Agent avatar — the brand avatar for a brand-new chat, the chosen
+          avatar for the active conversation */}
+      {agentAvatarId !== null ? (
+        <AgentAvatar avatarId={agentAvatarId} className="mb-4 h-12 w-12 border border-[#383838]" size={48} priority />
+      ) : (
+        <RandomAvatar className="mb-4 h-12 w-12 border border-[#383838]" size={48} />
+      )}
 
       {/* Main Title */}
       <h1

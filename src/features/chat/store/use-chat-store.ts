@@ -12,6 +12,7 @@ import {
   type ThinkingEffort,
 } from '../types'
 import type { VncConnection } from '../lib/vnc'
+import { randomAgentAvatarId, AGENT_AVATAR_COUNT } from '../lib/agent-avatar'
 
 const STORAGE_KEY = 'crew_storage'
 const LEGACY_STORAGE_KEY = 'Dots_clone_storage'
@@ -52,6 +53,7 @@ interface ChatState {
   addMessage: (conversationId: string, message: ChatMessage) => void
   updateMessageContent: (conversationId: string, messageId: string, content: string) => void
   appendAgentStep: (conversationId: string, messageId: string, step: AgentStep) => void
+  setConversationAgentAvatar: (conversationId: string, avatarId: number) => void
   updateAgentStep: (
     conversationId: string,
     messageId: string,
@@ -102,6 +104,7 @@ const conversationSchema = z.object({
   id: z.string().min(1),
   title: z.string(),
   messages: z.array(chatMessageSchema),
+  agentAvatarId: z.number().int().min(1).max(AGENT_AVATAR_COUNT).optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -174,6 +177,7 @@ export const useChatStore = create<ChatState>()(
           id,
           title,
           messages: [],
+          agentAvatarId: randomAgentAvatarId(),
           createdAt: Date.now(),
           updatedAt: Date.now(),
         }
@@ -258,6 +262,7 @@ export const useChatStore = create<ChatState>()(
               title: message.role === 'user' ? message.content.slice(0, 36).trim() || 'New chat' : 'New chat',
               createdAt: Date.now(),
               updatedAt: Date.now(),
+              agentAvatarId: randomAgentAvatarId(),
               messages: [message],
             }
             return {
@@ -334,6 +339,15 @@ export const useChatStore = create<ChatState>()(
         set((state) => ({
           conversations: state.conversations.map((conv) =>
             conv.id === conversationId ? { ...conv, title } : conv
+          ),
+        }))
+      },
+
+      setConversationAgentAvatar: (conversationId, avatarId) => {
+        if (!Number.isInteger(avatarId) || avatarId < 1 || avatarId > AGENT_AVATAR_COUNT) return
+        set((state) => ({
+          conversations: state.conversations.map((conv) =>
+            conv.id === conversationId ? { ...conv, agentAvatarId: avatarId } : conv
           ),
         }))
       },

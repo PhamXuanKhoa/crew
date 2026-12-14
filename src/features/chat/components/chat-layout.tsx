@@ -16,6 +16,7 @@ import { VncMonitor } from './remote/vnc-monitor'
 import { AgentQuestionDialog } from './messages/agent-question-dialog'
 import { useVncAgent } from '../hooks/use-vnc-agent'
 import type { VncAgentController } from '../lib/vnc-agent-controller'
+import { agentAvatarIdOrFallback } from '../lib/agent-avatar'
 import { ChatMessage, ModelProfile } from '../types'
 
 const emptySubscribe = () => () => {}
@@ -74,6 +75,13 @@ export function ChatLayout({ initialModelProfiles }: ChatLayoutProps) {
     if (!currentConversationId) return null
     return conversations.find((conversation) => conversation.id === currentConversationId) || null
   }, [conversations, currentConversationId])
+
+  // The agent avatar shown for the active conversation. New chats (no active
+  // conversation) render the brand avatar instead.
+  const activeAgentAvatarId = useMemo(
+    () => (currentConversation ? agentAvatarIdOrFallback(currentConversation) : null),
+    [currentConversation]
+  )
 
   const activeMessages = currentConversation ? currentConversation.messages : []
 
@@ -238,6 +246,7 @@ export function ChatLayout({ initialModelProfiles }: ChatLayoutProps) {
                   messages={activeMessages}
                   isStreaming={isStreaming}
                   hasSelectedModel={hasSelectedModel}
+                  agentAvatarId={activeAgentAvatarId}
                   onSelectSuggestion={handleSendMessage}
                   onRegenerateLast={handleRegenerateLast}
                 />

@@ -1,8 +1,10 @@
 'use client'
 
 import React from 'react'
-import { MessageSquare, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { Conversation } from '../../types'
+import { agentAvatarIdOrFallback } from '../../lib/agent-avatar'
+import { AgentAvatar } from '../agent-avatar'
 
 interface ChatHistoryGroupProps {
   label: string
@@ -44,7 +46,11 @@ export function ChatHistoryGroup({
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5 pr-2">
-                <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-sidebar-accent-foreground" />
+                <AgentAvatar
+                  avatarId={agentAvatarIdOrFallback(conv)}
+                  className="h-5 w-5"
+                  size={20}
+                />
                 <span className="truncate">{conv.title || 'New chat'}</span>
               </div>
 

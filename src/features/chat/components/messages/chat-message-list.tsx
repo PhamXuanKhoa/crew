@@ -6,11 +6,14 @@ import { UserMessage } from './user-message'
 import { AiMessage } from './ai-message'
 import { EmptyState } from './empty-state'
 import { ScrollToBottomButton } from '../composer/scroll-to-bottom-button'
+import { AgentAvatar } from '../agent-avatar'
 
 interface ChatMessageListProps {
   messages: ChatMessage[]
   isStreaming: boolean
   hasSelectedModel: boolean
+  /** Agent avatar of the active conversation, or null for a brand-new chat. */
+  agentAvatarId: number | null
   onSelectSuggestion: (prompt: string) => void
   onRegenerateLast?: () => void
 }
@@ -19,6 +22,7 @@ export function ChatMessageList({
   messages,
   isStreaming,
   hasSelectedModel,
+  agentAvatarId,
   onSelectSuggestion,
   onRegenerateLast,
 }: ChatMessageListProps) {
@@ -60,6 +64,7 @@ export function ChatMessageList({
       <div className="relative flex h-full flex-1 flex-col overflow-y-auto">
         <EmptyState
           hasSelectedModel={hasSelectedModel}
+          agentAvatarId={agentAvatarId}
           onSelectSuggestion={onSelectSuggestion}
         />
       </div>
@@ -83,12 +88,20 @@ export function ChatMessageList({
             }
 
             return (
-              <AiMessage
-                key={message.id}
-                message={message}
-                isStreaming={isStreaming && isLast}
-                onRegenerate={isLast && !isStreaming ? onRegenerateLast : undefined}
-              />
+              <div key={message.id} className="flex gap-3">
+                <div className="shrink-0 pt-1">
+                  {agentAvatarId !== null && (
+                    <AgentAvatar avatarId={agentAvatarId} className="h-7 w-7" size={28} />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <AiMessage
+                    message={message}
+                    isStreaming={isStreaming && isLast}
+                    onRegenerate={isLast && !isStreaming ? onRegenerateLast : undefined}
+                  />
+                </div>
+              </div>
             )
           })}
         </div>

@@ -12,6 +12,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useChatStore } from '../../store/use-chat-store'
+import { agentAvatarIdOrFallback } from '../../lib/agent-avatar'
+import { AgentAvatarPicker } from '../agent-avatar'
 import { ConnectPcDialog } from './connect-pc-dialog'
 import { AddModelDialog } from './add-model-dialog'
 import { deleteModelProfileAction } from '../../actions/model-actions'
@@ -30,6 +32,13 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
   const resetToNewChat = useChatStore((s) => s.resetToNewChat)
   const isDropdownOpen = useChatStore((s) => s.isModelMenuOpen)
   const setDropdownOpen = useChatStore((s) => s.setModelMenuOpen)
+  const conversations = useChatStore((s) => s.conversations)
+  const currentConversationId = useChatStore((s) => s.currentConversationId)
+  const setConversationAgentAvatar = useChatStore((s) => s.setConversationAgentAvatar)
+
+  const activeConversation = currentConversationId
+    ? (conversations.find((conversation) => conversation.id === currentConversationId) ?? null)
+    : null
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [deletingModelId, setDeletingModelId] = useState<string | null>(null)
@@ -97,6 +106,17 @@ export function ChatHeader({ onToggleMobileSidebar }: ChatHeaderProps) {
           >
             <PanelLeft className="h-5 w-5" />
           </button>
+        )}
+
+        {/* Agent avatar for the active conversation */}
+        {activeConversation && (
+          <>
+            <div className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
+            <AgentAvatarPicker
+              avatarId={agentAvatarIdOrFallback(activeConversation)}
+              onSelect={(id) => setConversationAgentAvatar(activeConversation.id, id)}
+            />
+          </>
         )}
 
         {/* Model Selector Dropdown */}
